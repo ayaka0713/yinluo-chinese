@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>科舉大富翁 × 詩文試煉場</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f4efe6;
+            color: #2c221e;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+        .font-serif-tc {
+            font-family: 'Noto Serif TC', serif;
+        }
+        .parchment-bg {
+            background-color: #fbf8f1;
+            background-image: radial-gradient(#e5dcc8 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        .board-tile {
+            transition: all 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .tile-active {
+            transform: scale(1.07);
+            box-shadow: 0 0 0 3px #d97706, 0 10px 15px -3px rgba(0, 0, 0, 0.22);
+            z-index: 10;
+        }
+        @keyframes diceShake {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-18deg) scale(1.15); }
+            50% { transform: rotate(18deg) scale(1.15); }
+            75% { transform: rotate(-10deg) scale(1.1); }
+        }
+        .dice-rolling {
+            animation: diceShake 0.42s ease-in-out infinite;
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(18px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.28s ease-out forwards;
+        }
+        .court-block {
+            display: inline-block;
+            padding: 3px 7px;
+            margin: 3px 2px;
+            border-radius: 8px;
+            border: 1.5px dashed #a8a29e;
+            background-color: #fafaf9;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .court-block.selected {
+            background-color: #fef08a;
+            border: 2px solid #d97706;
+            color: #78350f;
+            font-weight: 700;
+            box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25);
+        }
+        .court-block.correct-hit {
+            background-color: #bbf7d0;
+            border: 2px solid #16a34a;
+            color: #14532d;
+            font-weight: 700;
+        }
+        .court-block.wrong-hit {
+            background-color: #fecaca;
+            border: 2px solid #dc2626;
+            color: #7f1d1d;
+            text-decoration: line-through;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between parchment-bg">
+
+    <!-- ==================== 0. 開局設定畫面 ==================== -->
+    <div id="start-overlay" class="fixed inset-0 bg-stone-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-[#fbf8f1] w-full max-w-md rounded-3xl border-2 border-amber-500 shadow-2xl p-5 space-y-4 animate-slide-up max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center gap-3 border-b border-amber-200 pb-3">
+                <div class="w-14 h-14 rounded-2xl bg-amber-100 border-2 border-amber-500 flex items-center justify-center text-3xl shadow-inner shrink-0">
+                    🐷
+                </div>
+                <div>
+                    <div class="text-xs font-bold text-amber-700">小五私中國語・第 5 週五合一試煉</div>
+                    <h1 class="font-serif-tc font-black text-xl text-amber-950">科舉大富翁 × 豬探長</h1>
+                    <p class="text-xs text-stone-600 mt-0.5">吟珞專屬・每日 15 題自動推進排程</p>
+                </div>
+            </div>
+
+            <!-- 玩家當前累進檔案與自動進度指示 -->
+            <div class="bg-amber-900 text-amber-50 rounded-2xl p-3.5 space-y-2.5 shadow-inner">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] text-amber-300">目前累進官階</div>
+                        <div id="start-rank" class="font-serif-tc font-black text-lg text-amber-200">童生</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[11px] text-amber-300">累積墨寶金幣</div>
+                        <div class="font-black text-lg text-amber-300">🪙 <span id="start-coins">0</span> 枚</div>
+                    </div>
+                </div>
+                <!-- 本週累積完成進度條 -->
+                <div class="pt-2 border-t border-amber-800 space-y-1">
+                    <div class="flex justify-between text-[11px] text-amber-200">
+                        <span>📚 本週累積修煉進度</span>
+                        <span id="start-total-progress-text" class="font-bold text-emerald-300">已完成 0%（待排雷 0 題）</span>
+                    </div>
+                    <div class="w-full bg-amber-950 h-2 rounded-full overflow-hidden">
+                        <div id="start-total-progress-bar" class="bg-emerald-400 h-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+                <!-- 週一至週五完成徽章列 -->
+                <div class="grid grid-cols-5 gap-1.5 pt-1 text-center text-[10px]" id="start-week-progress">
+                    <!-- 由 JS 動態填入進度狀態 -->
+                </div>
+            </div>
+
+            <!-- 單次練習時間選擇 -->
+            <div class="space-y-1.5">
+                <label class="block text-xs font-bold text-stone-800">⏱️ 選擇本次專注修煉時間（時間到自動停止）</label>
+                <div class="grid grid-cols-3 gap-2" id="time-choice-group">
+                    <button type="button" onclick="selectDuration(10, this)" class="time-btn py-2.5 rounded-2xl border-2 border-stone-200 bg-white font-bold text-stone-700 transition">
+                        <div class="text-sm">10 分鐘</div>
+                        <div class="text-[10px] text-stone-400">輕量快刷</div>
+                    </button>
+                    <button type="button" onclick="selectDuration(15, this)" class="time-btn py-2.5 rounded-2xl border-2 border-amber-600 bg-amber-100 font-bold text-amber-950 shadow-sm transition">
+                        <div class="text-sm">15 分鐘</div>
+                        <div class="text-[10px] text-amber-700">推薦黃金節奏</div>
+                    </button>
+                    <button type="button" onclick="selectDuration(20, this)" class="time-btn py-2.5 rounded-2xl border-2 border-stone-200 bg-white font-bold text-stone-700 transition">
+                        <div class="text-sm">20 分鐘</div>
+                        <div class="text-[10px] text-stone-400">深度挑戰</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 自動排程狀態卡（免手動選週幾，系統自動分配未練新題／錯題排雷） -->
+            <div class="bg-amber-50 border border-amber-300 rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+                <div>
+                    <div class="text-[11px] font-bold text-amber-800">🧭 今日自動排程（免手動選日）</div>
+                    <div id="auto-schedule-label" class="font-serif-tc font-black text-sm text-amber-950 mt-0.5">五合一混編特訓（今日 15 題）</div>
+                </div>
+                <span id="auto-schedule-badge" class="text-[11px] font-bold bg-emerald-600 text-white px-2.5 py-1 rounded-xl shrink-0">自動推進</span>
+            </div>
+
+            <!-- 簡短小叮嚀 -->
+            <div class="bg-sky-50 border border-sky-200 rounded-2xl px-3.5 py-2.5 text-xs text-sky-950">
+                <span class="font-bold">🐷 豬探長叮嚀：</span>做完 15 題或時間到即收工，守住 <strong>21:30 自由時間</strong>！答對 +1 🪙，讀懂詳解通過檢核再拿 +2 🪙。
+            </div>
+
+            <button onclick="startGameSession()" class="w-full py-3.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black text-base rounded-2xl shadow-lg active:scale-95 transition">
+                🎲 開始計時・踏上長安科舉路！
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 1. 頂部狀態列 ==================== -->
+    <header class="w-full max-w-md bg-amber-900 text-amber-50 px-3.5 py-2.5 shadow-md sticky top-0 z-30 rounded-b-2xl">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <div class="w-9 h-9 rounded-full bg-amber-100 text-amber-950 flex items-center justify-center text-xl border-2 border-amber-400 shadow shrink-0">
+                    🐷
+                </div>
+                <div>
+                    <div class="flex items-center gap-1">
+                        <span id="ui-rank" class="font-serif-tc font-bold text-amber-300 text-sm">童生</span>
+                        <span id="ui-remaining-q-badge" class="text-[10px] bg-emerald-700 px-1.5 py-0.5 rounded text-emerald-100 font-bold">剩 15 題</span>
+                    </div>
+                    <div class="w-20 bg-amber-950 h-1.5 rounded-full mt-1 overflow-hidden">
+                        <div id="ui-xp-bar" class="bg-emerald-400 h-full transition-all duration-500" style="width: 15%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="timer-box" class="bg-stone-900/80 border border-amber-500/60 px-2.5 py-1 rounded-xl text-center">
+                <div class="text-[9px] text-amber-300 leading-none">剩餘時間</div>
+                <div id="ui-timer" class="font-mono font-black text-base text-white tracking-wider leading-tight">15:00</div>
+            </div>
+
+            <button onclick="openRewardStoreModal(false)" class="bg-amber-950/80 hover:bg-amber-950 px-2.5 py-1 rounded-xl border border-amber-500/60 flex items-center gap-1 text-amber-300 active:scale-95 transition">
+                <span class="text-sm">🪙</span>
+                <div class="text-left leading-tight">
+                    <div class="text-[9px] text-amber-200">墨寶商店</div>
+                    <div id="ui-coins" class="font-black text-xs">0</div>
+                </div>
+            </button>
+        </div>
+
+        <div class="mt-2 pt-1.5 border-t border-amber-800/80 flex items-center justify-between text-[10px] text-amber-200">
+            <span>🌙 守住 21:30 自由時間・22:00 熄燈</span>
+            <span>切換視窗：<strong id="ui-blur-count" class="text-amber-300">0</strong> 次</span>
+        </div>
+    </header>
+
+    <!-- ==================== 2. 主畫面容器 ==================== -->
+    <main class="w-full max-w-md flex-1 flex flex-col px-3.5 py-2.5 justify-between">
+        <div class="bg-white/95 border border-amber-300/80 rounded-2xl px-3 py-2 mb-2 flex items-center justify-between shadow-sm">
+            <div>
+                <div id="ui-day-title" class="font-serif-tc font-bold text-amber-950 text-xs">Day 1（週一・15題）</div>
+                <div class="text-[11px] text-amber-800 mt-0.5">
+                    已完成：<span id="ui-answered-count" class="font-bold">0</span>/<span id="ui-total-pool-count">15</span> 題（答對 <span id="ui-correct-count" class="font-bold text-emerald-700">0</span>）
+                </div>
+            </div>
+            <div class="flex gap-1.5">
+                <button onclick="openDicePicker()" class="bg-indigo-50 border border-indigo-300 text-indigo-900 px-2 py-1 rounded-xl text-[11px] font-bold shadow-sm active:scale-95 transition flex flex-col items-center">
+                    <span>🎯 遙控骰</span>
+                    <span class="text-[9px] text-indigo-600">剩 <span id="item-dice-qty">2</span></span>
+                </button>
+                <button onclick="openBackpackModal()" class="bg-rose-50 border border-rose-300 text-rose-900 px-2 py-1 rounded-xl text-[11px] font-bold shadow-sm active:scale-95 transition flex flex-col items-center">
+                    <span>🛡️ 免死牌</span>
+                    <span class="text-[9px] text-rose-600">剩 <span id="item-shield-qty">2</span></span>
+                </button>
+                <button onclick="finishSessionEarly()" class="bg-stone-100 border border-stone-300 text-stone-700 px-2 py-1 rounded-xl text-[11px] font-bold shadow-sm active:scale-95 transition flex flex-col items-center">
+                    <span>🏁 收工</span>
+                    <span class="text-[9px] text-stone-500">結算</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="relative bg-amber-100/80 p-2 rounded-3xl border-2 border-amber-400 shadow-inner mb-2">
+            <div id="board-grid" class="grid grid-cols-4 gap-1.5 aspect-square"></div>
+        </div>
+
+        <div class="bg-white/95 rounded-2xl p-2.5 border border-amber-300 shadow-sm flex items-center gap-2.5">
+            <span class="text-2xl shrink-0">🐷</span>
+            <p id="ui-status-msg" class="text-xs font-medium text-stone-700 leading-relaxed">
+                我是豬探長！點擊棋盤中央「擲骰前進」，當日 15 題不重複輪抽，完成全部題目自動收工！
+            </p>
+        </div>
+    </main>
+
+    <!-- ==================== 3. 五合一互動關卡彈窗 ==================== -->
+    <div id="game-modal" class="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-40 hidden flex items-center justify-center p-3">
+        <div class="bg-[#fbf8f1] w-full max-w-md rounded-3xl border-2 border-amber-500 shadow-2xl overflow-hidden flex flex-col max-h-[93vh] animate-slide-up">
+            <div id="modal-header" class="bg-amber-800 text-white px-4 py-2.5 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span id="modal-icon" class="text-xl">⚔️</span>
+                    <div>
+                        <h3 id="modal-title" class="font-serif-tc font-bold text-sm">詩社擂台・修辭對決</h3>
+                        <p id="modal-subtitle" class="text-[10px] text-amber-200">第 5 週私中試煉</p>
+                    </div>
+                </div>
+                <button id="btn-use-hint-shield" onclick="activateHintShield()" class="bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl border border-rose-300 shadow active:scale-95 transition flex items-center gap-1">
+                    <span>🛡️ 偵探線索</span>
+                    <span class="bg-rose-900 px-1.5 rounded-full text-[10px]" id="modal-shield-count">2</span>
+                </button>
+            </div>
+
+            <div id="pig-hint-box" class="hidden bg-amber-100 border-b-2 border-amber-400 px-4 py-2.5 text-xs text-amber-950 shrink-0">
+                <div class="font-bold text-amber-900 flex items-center gap-1 mb-0.5">
+                    🐷 豬探長破案線索（已消耗 1 面免死金牌，答案仍需由你親自推敲喔！）：
+                </div>
+                <div id="pig-hint-text" class="leading-relaxed text-amber-900 font-medium"></div>
+            </div>
+
+            <div id="modal-body" class="p-3.5 overflow-y-auto flex-1 space-y-3"></div>
+
+            <div id="modal-feedback" class="hidden bg-stone-100 border-t-2 border-amber-400 p-3.5 overflow-y-auto max-h-[55vh] space-y-2.5 shrink-0">
+                <div id="feedback-badge" class="font-black text-sm flex items-center justify-between"></div>
+
+                <div class="bg-white rounded-2xl border border-amber-200 p-3 space-y-2 text-xs leading-relaxed text-stone-700">
+                    <div>
+                        <span class="inline-block bg-emerald-100 text-emerald-900 font-bold px-2 py-0.5 rounded mb-0.5">【核心字義／詞義破譯】</span>
+                        <p id="exp-core"></p>
+                    </div>
+                    <div>
+                        <span class="inline-block bg-sky-100 text-sky-900 font-bold px-2 py-0.5 rounded mb-0.5">【文章深層意涵（微言大義）】</span>
+                        <p id="exp-deep"></p>
+                    </div>
+                    <div>
+                        <span class="inline-block bg-rose-100 text-rose-900 font-bold px-2 py-0.5 rounded mb-0.5">【出題老師心機＆其他選項陷阱】</span>
+                        <p id="exp-trap"></p>
+                    </div>
+                </div>
+
+                <div id="reading-check-box" class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 space-y-2">
+                    <div class="text-xs font-bold text-amber-950">
+                        🔍 豬探長解析檢核（通過即可獲得詳解墨寶 +2 🪙）
+                    </div>
+                    <p id="check-quiz-question" class="text-xs font-bold text-stone-800"></p>
+                    <div id="check-quiz-options" class="grid grid-cols-1 gap-1.5"></div>
+                </div>
+
+                <button id="btn-next-turn" onclick="closeGameModal()" disabled class="w-full py-3 bg-stone-400 text-white font-bold rounded-xl shadow transition text-sm">
+                    🔒 請先完成上方「解析檢核」領取詳解墨寶
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. 獎勵商店與法寶背包彈窗 ==================== -->
+    <div id="store-modal" class="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#fbf8f1] w-full max-w-md rounded-3xl border-2 border-orange-500 shadow-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto animate-slide-up">
+            <div class="flex items-center justify-between border-b border-orange-200 pb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🏪</span>
+                    <div>
+                        <h3 class="font-serif-tc font-black text-base text-orange-950">長安獎勵商店（實體兌換站）</h3>
+                        <p class="text-xs text-stone-600">目前持有墨寶：<strong class="text-orange-700 text-sm">🪙 <span id="store-coins-display">0</span> 枚</strong></p>
+                    </div>
+                </div>
+                <button onclick="closeStoreModal()" class="w-8 h-8 rounded-full bg-orange-100 text-orange-900 font-bold">✕</button>
+            </div>
+
+            <div class="space-y-2">
+                <div class="text-xs font-bold text-orange-900">🎁 點選想兌換的獎品（扣除對應金幣並產生兌換卡截圖）：</div>
+                
+                <button onclick="redeemPhysicalReward('手搖飲一杯（70元以上）', 500)" class="w-full p-3 bg-white hover:bg-orange-50 border-2 border-orange-300 rounded-2xl flex items-center justify-between text-left shadow-sm active:scale-98 transition">
+                    <div>
+                        <div class="font-bold text-sm text-stone-900">🧋 手搖飲一杯（70元以上）</div>
+                        <div class="text-[11px] text-stone-500">豪華特調飲品任選一杯</div>
+                    </div>
+                    <span class="px-3 py-1.5 bg-orange-600 text-white font-black text-xs rounded-xl shrink-0">500 🪙</span>
+                </button>
+
+                <button onclick="redeemPhysicalReward('扭蛋一顆', 400)" class="w-full p-3 bg-white hover:bg-orange-50 border-2 border-orange-300 rounded-2xl flex items-center justify-between text-left shadow-sm active:scale-98 transition">
+                    <div>
+                        <div class="font-bold text-sm text-stone-900">🔮 扭蛋一顆</div>
+                        <div class="text-[11px] text-stone-500">外出逛街挑選喜歡的一顆扭蛋</div>
+                    </div>
+                    <span class="px-3 py-1.5 bg-orange-600 text-white font-black text-xs rounded-xl shrink-0">400 🪙</span>
+                </button>
+
+                <button onclick="redeemPhysicalReward('點心／飲品（50元以內）', 300)" class="w-full p-3 bg-white hover:bg-orange-50 border-2 border-orange-300 rounded-2xl flex items-center justify-between text-left shadow-sm active:scale-98 transition">
+                    <div>
+                        <div class="font-bold text-sm text-stone-900">🧁 點心／飲品（50元以內）</div>
+                        <div class="text-[11px] text-stone-500">超商或飲料店 50 元內自選</div>
+                    </div>
+                    <span class="px-3 py-1.5 bg-orange-600 text-white font-black text-xs rounded-xl shrink-0">300 🪙</span>
+                </button>
+
+                <button onclick="redeemPhysicalReward('零食一包', 250)" class="w-full p-3 bg-white hover:bg-orange-50 border-2 border-orange-300 rounded-2xl flex items-center justify-between text-left shadow-sm active:scale-98 transition">
+                    <div>
+                        <div class="font-bold text-sm text-stone-900">🍪 零食一包</div>
+                        <div class="text-[11px] text-stone-500">自選喜歡的一包小零食</div>
+                    </div>
+                    <span class="px-3 py-1.5 bg-orange-600 text-white font-black text-xs rounded-xl shrink-0">250 🪙</span>
+                </button>
+            </div>
+
+            <div id="store-no-redeem-box" class="hidden bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-3 space-y-1.5">
+                <div class="text-xs font-bold text-emerald-900">💰 儲蓄獎勵觸發（符合：當日首踩獎勵格 或 金幣 ≥ 250）：</div>
+                <p id="store-bonus-reason" class="text-[11px] text-emerald-800"></p>
+                <button onclick="claimNoRedeemBonus()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow active:scale-95 transition">
+                    ✨ 本次暫不兌換，直接領取 +50 🪙 儲蓄紅利！
+                </button>
+            </div>
+
+            <div class="pt-2 border-t border-stone-200 space-y-2">
+                <div class="text-xs font-bold text-stone-700">🎒 科舉闖關法寶補給：</div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="buyGameItem('controlDice', 15)" class="p-2.5 bg-indigo-50 border border-indigo-300 rounded-xl text-left">
+                        <div class="font-bold text-xs text-indigo-950">🎯 遙控骰子 +1</div>
+                        <div class="text-[10px] text-indigo-700">花費 15 🪙 墨寶</div>
+                    </button>
+                    <button onclick="buyGameItem('shield', 20)" class="p-2.5 bg-rose-50 border border-rose-300 rounded-xl text-left">
+                        <div class="font-bold text-xs text-rose-950">🛡️ 免死金牌 +1</div>
+                        <div class="text-[10px] text-rose-700">花費 20 🪙 墨寶</div>
+                    </button>
+                </div>
+            </div>
+
+            <div class="pt-2 border-t border-stone-200">
+                <div class="text-[11px] font-bold text-stone-600 mb-1">📜 最近兌換紀錄（可隨時點開重新截圖）：</div>
+                <div id="redemption-history-list" class="space-y-1 max-h-24 overflow-y-auto text-[11px]"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 5. 實體獎勵兌換卡截圖彈窗 ==================== -->
+    <div id="voucher-modal" class="fixed inset-0 bg-stone-950/90 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-gradient-to-br from-amber-50 via-white to-orange-100 w-full max-w-sm rounded-3xl border-4 border-amber-500 shadow-2xl p-5 text-center space-y-3 animate-slide-up">
+            <div class="inline-block bg-amber-600 text-white text-xs font-black px-3 py-1 rounded-full tracking-wider">
+                🎟️ 吟珞專屬・科舉墨寶兌換憑證
+            </div>
+            <div class="text-4xl py-1">🎉🎁🎉</div>
+            <h3 id="voucher-title" class="font-serif-tc font-black text-xl text-amber-950">手搖飲一杯（70元以上）</h3>
+            
+            <div class="bg-white/90 rounded-2xl border border-amber-300 p-3 text-xs text-left space-y-1.5 font-medium text-stone-700">
+                <div class="flex justify-between"><span>扣除墨寶：</span><strong id="voucher-cost" class="text-rose-600">-500 🪙</strong></div>
+                <div class="flex justify-between"><span>剩餘墨寶：</span><strong id="voucher-remain" class="text-emerald-700">0 🪙</strong></div>
+                <div class="flex justify-between"><span>兌換時間：</span><strong id="voucher-time">2026/05/01 20:30</strong></div>
+                <div class="flex justify-between"><span>憑證序號：</span><strong id="voucher-code" class="font-mono text-amber-900">KJ-882910</strong></div>
+            </div>
+
+            <div class="bg-rose-50 border border-rose-300 rounded-xl p-2.5 text-xs font-bold text-rose-800">
+                📸 請直接「螢幕截圖」這張兌換卡傳給爸爸／媽媽即可兌換！
+            </div>
+
+            <button onclick="document.getElementById('voucher-modal').classList.add('hidden')" class="w-full py-3 bg-amber-700 hover:bg-amber-800 text-white font-bold rounded-2xl shadow">
+                我已截圖・返回科舉路
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 6. 遙控骰子彈窗 ==================== -->
+    <div id="dice-picker-modal" class="fixed inset-0 bg-stone-950/75 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-3xl p-5 border-2 border-indigo-400 shadow-xl text-center space-y-3">
+            <h3 class="font-serif-tc font-bold text-lg text-indigo-950">🎯 使用遙控骰子</h3>
+            <p class="text-xs text-stone-600">指定前進步數（精準踩中目標格子）：</p>
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="executeControlledRoll(1)" class="py-2.5 bg-indigo-50 border border-indigo-300 rounded-xl font-black text-base text-indigo-900">1 步</button>
+                <button onclick="executeControlledRoll(2)" class="py-2.5 bg-indigo-50 border border-indigo-300 rounded-xl font-black text-base text-indigo-900">2 步</button>
+                <button onclick="executeControlledRoll(3)" class="py-2.5 bg-indigo-50 border border-indigo-300 rounded-xl font-black text-base text-indigo-900">3 步</button>
+                <button onclick="executeControlledRoll(4)" class="py-2.5 bg-indigo-50 border border-indigo-300 rounded-xl font-black text-base text-indigo-900">4 步</button>
+                <button onclick="executeControlledRoll(5)" class="py-2.5 bg-indigo-50 border border-indigo-300 rounded-xl font-black text-base text-indigo-900">5 步</button>
+                <button onclick="executeControlledRoll(6)" class="py-2.5 bg-indigo-50 border border-indigo-300 rounded-xl font-black text-base text-indigo-900">6 步</button>
+            </div>
+            <button onclick="document.getElementById('dice-picker-modal').classList.add('hidden')" class="text-xs text-stone-400 underline">取消</button>
+        </div>
+    </div>
+
+    <!-- ==================== 7. 專注力重置提醒彈窗 ==================== -->
+    <div id="focus-alert-modal" class="fixed inset-0 bg-stone-950/85 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl border-2 border-sky-500 p-5 text-center space-y-3 shadow-2xl animate-slide-up">
+            <div class="text-4xl">🤸‍♀️🐷</div>
+            <h3 class="font-serif-tc font-black text-lg text-sky-950">豬探長專注力偵測提醒</h3>
+            <p class="text-xs text-stone-700 leading-relaxed">
+                偵測到剛剛切換／離開畫面已超過 <strong class="text-rose-600">5 次</strong>囉！大腦可能有點分心了～<br>
+                建議先站起來做 <strong>10 下波比跳（或伸展深呼吸）</strong>重置專注力，原本的修煉進度都幫你好好保留著！
+            </p>
+            <button onclick="document.getElementById('focus-alert-modal').classList.add('hidden')" class="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl shadow">
+                💪 做完重置了，繼續破案！
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 8. 修煉收工結算畫面 ==================== -->
+    <div id="summary-modal" class="fixed inset-0 bg-stone-950/90 z-50 hidden flex items-center justify-center p-3">
+        <div class="bg-[#fbf8f1] w-full max-w-md rounded-3xl border-2 border-amber-500 shadow-2xl p-4 space-y-3 max-h-[92vh] overflow-y-auto animate-slide-up">
+            <div class="text-center border-b border-amber-200 pb-2.5">
+                <div id="summary-reason-badge" class="inline-block bg-amber-800 text-amber-200 text-xs font-bold px-3 py-0.5 rounded-full mb-1">
+                    ⏰ 時間到・修煉自動收工
+                </div>
+                <h2 class="font-serif-tc font-black text-xl text-amber-950">🐷 豬探長今日結案戰報</h2>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-white p-2.5 rounded-2xl border border-amber-200">
+                    <div class="text-[10px] text-stone-500">完成題數</div>
+                    <div id="sum-questions" class="font-black text-lg text-stone-900">0 題</div>
+                </div>
+                <div class="bg-white p-2.5 rounded-2xl border border-amber-200">
+                    <div class="text-[10px] text-stone-500">答題正確率</div>
+                    <div id="sum-accuracy" class="font-black text-lg text-emerald-700">0%</div>
+                </div>
+                <div class="bg-white p-2.5 rounded-2xl border border-amber-200">
+                    <div class="text-[10px] text-stone-500">本次獲得墨寶</div>
+                    <div id="sum-coins" class="font-black text-lg text-amber-600">+0 🪙</div>
+                </div>
+            </div>
+
+            <div id="gas-sync-box" class="bg-sky-50 border border-sky-300 rounded-2xl p-3 text-xs space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-sky-950">☁️ 《吟珞私中自動戰情表》同步狀態：</span>
+                    <span id="gas-status-text" class="font-bold text-amber-700">傳送中...</span>
+                </div>
+                <details class="text-[10px] text-stone-600">
+                    <summary class="cursor-pointer font-bold text-sky-800">🔍 檢視送出至試算表的時間、正確率與錯題明細封包</summary>
+                    <pre id="gas-payload-preview" class="mt-1 bg-white p-2 rounded border border-sky-200 overflow-x-auto text-[10px] leading-tight"></pre>
+                </details>
+            </div>
+
+            <div class="space-y-1.5">
+                <div class="text-xs font-bold text-rose-800">📌 本次答錯題目與考點（已寫入戰情表錯題庫）：</div>
+                <div id="sum-wrong-list" class="space-y-1.5 max-h-36 overflow-y-auto text-xs"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button onclick="sendResultsToGAS(true)" class="py-2.5 bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-xl text-xs shadow">
+                    🔄 再次同步試算表
+                </button>
+                <button onclick="copySummaryReport()" class="py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-xs shadow">
+                    📋 一鍵複製戰報
+                </button>
+            </div>
+            <button onclick="location.reload()" class="w-full py-2.5 bg-amber-800 hover:bg-amber-900 text-white font-bold rounded-xl text-xs">
+                返回開局大廳（開始新一輪）
+            </button>
+        </div>
+    </div>
+
+    <div id="toast-msg" class="fixed bottom-16 left-1/2 -translate-x-1/2 bg-stone-900/95 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg z-50 hidden"></div>
+
+    <script>
+        // =========================================================================
+        // 1. 系統設定、持久化狀態與棋盤定義
+        // =========================================================================
+        const GAS_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbz66SxRXUjO1mS9exojEvXyJVYcr1stYtfIj7yiKpHM6RoJ1fGZAME64LtWhG6-Laxh/exec";
+
+        const DEFAULT_SAVED_DATA = {
+            xp: 0,
+            coins: 0,
+            pos: 0,
+            items: { controlDice: 2, shield: 2 },
+            completedQuestionIds: [],
+            wrongHistoryIds: [],
+            redemptions: [],
+            lastStoreBonusDate: ""
+        };
+
+        let savedData = JSON.parse(localStorage.getItem('keju_pig_w5_v3')) || JSON.parse(JSON.stringify(DEFAULT_SAVED_DATA));
+
+        let session = {
+            durationMinutes: 15,
+            remainingSeconds: 900,
+            startTimestamp: null,
+            timerInterval: null,
+            dayFilter: 1,
+            isLocked: false,
+            blurCount: 0,
+            answeredCount: 0,
+            correctCount: 0,
+            earnedXp: 0,
+            earnedCoins: 0,
+            usedQuestionIds: [],
+            sessionWrongList: [],
+            fromStoreTile: false
+        };
+
+        let isRolling = false;
+        let currentQuestion = null;
+        let lastAnswerWasCorrect = false;
+        let selectedRadical = null;
+        let selectedRoot = null;
+        let selectedCourtBlocks = new Set();
+        let selectedOrderTokens = [];
+        let scaleAssignments = {};
+
+        function persistSavedData() {
+            localStorage.setItem('keju_pig_w5_v3', JSON.stringify(savedData));
+            updateTopHeader();
+        }
+
+        function getTodayStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function getRankName(xp) {
+            if (xp >= 1200) return "狀元郎";
+            if (xp >= 800) return "貢士";
+            if (xp >= 450) return "舉人";
+            if (xp >= 200) return "秀才";
+            return "童生";
+        }
+
+        // 12 格環狀棋盤（獎勵商店僅保留 1 格，並納入五合一題型格子）
+        const BOARD_TILES = [
+            { id: 0, gridPos: "col-start-1 row-start-1", type: "start", icon: "🏯", name: "長安起點", color: "bg-amber-200 border-amber-500" },
+            { id: 1, gridPos: "col-start-2 row-start-1", type: "alchemy", icon: "🧪", name: "翰林煉字", color: "bg-emerald-100 border-emerald-400" },
+            { id: 2, gridPos: "col-start-3 row-start-1", type: "cardBattle", icon: "⚔️", name: "詩社擂台", color: "bg-rose-100 border-rose-400" },
+            { id: 3, gridPos: "col-start-4 row-start-1", type: "rewardStore", icon: "🏪", name: "獎勵商店", color: "bg-orange-200 border-orange-500" },
+            { id: 4, gridPos: "col-start-4 row-start-2", type: "court", icon: "⚖️", name: "大理寺", color: "bg-sky-100 border-sky-400" },
+            { id: 5, gridPos: "col-start-4 row-start-3", type: "poetryOrder", icon: "📜", name: "飛花詩廊", color: "bg-purple-100 border-purple-400" },
+            { id: 6, gridPos: "col-start-4 row-start-4", type: "bookShop", icon: "🏮", name: "狀元書局", color: "bg-amber-100 border-amber-400" },
+            { id: 7, gridPos: "col-start-3 row-start-4", type: "wordScale", icon: "🔮", name: "字義天平", color: "bg-teal-100 border-teal-400" },
+            { id: 8, gridPos: "col-start-2 row-start-4", type: "court", icon: "⚖️", name: "大理寺", color: "bg-sky-100 border-sky-400" },
+            { id: 9, gridPos: "col-start-1 row-start-4", type: "alchemy", icon: "🧪", name: "翰林煉字", color: "bg-emerald-100 border-emerald-400" },
+            { id: 10, gridPos: "col-start-1 row-start-3", type: "cardBattle", icon: "⚔️", name: "詩社擂台", color: "bg-rose-100 border-rose-400" },
+            { id: 11, gridPos: "col-start-1 row-start-2", type: "poetryOrder", icon: "📜", name: "飛花詩廊", color: "bg-purple-100 border-purple-400" }
+        ];
+
+        function renderBoard() {
+            const grid = document.getElementById('board-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            BOARD_TILES.forEach((tile, idx) => {
+                const isHere = savedData.pos === idx;
+                const div = document.createElement('div');
+                div.className = `${tile.gridPos} board-tile rounded-2xl border-2 ${tile.color} p-1 flex flex-col items-center justify-center relative shadow-sm ${isHere ? 'tile-active' : ''}`;
+                div.innerHTML = `
+                    <span class="text-lg leading-none">${tile.icon}</span>
+                    <span class="text-[10px] font-bold text-stone-800 mt-1">${tile.name}</span>
+                    ${isHere ? `<div class="absolute -top-2 -right-1.5 w-6 h-6 bg-amber-600 text-white rounded-full flex items-center justify-center text-xs shadow-md border-2 border-white animate-bounce">🐷</div>` : ''}
+                `;
+                grid.appendChild(div);
+            });
+
+            const centerBox = document.createElement('div');
+            centerBox.className = "col-start-2 col-span-2 row-start-2 row-span-2 bg-white/95 rounded-2xl border-2 border-amber-400 shadow-md flex flex-col items-center justify-center p-2 text-center";
+            centerBox.innerHTML = `
+                <button id="roll-dice-btn" onclick="rollDice()" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 text-white shadow-lg border-2 border-amber-300 flex items-center justify-center text-3xl active:scale-90 transition cursor-pointer">
+                    🎲
+                </button>
+                <span class="font-serif-tc font-bold text-xs text-amber-950 mt-1.5">點擊擲骰前進</span>
+                <span class="text-[9px] text-stone-500">1～3步・不重複輪抽新題</span>
+            `;
+            grid.appendChild(centerBox);
+        }
+
+        function updateTopHeader() {
+            document.getElementById('ui-rank').innerText = getRankName(savedData.xp);
+            document.getElementById('ui-coins').innerText = savedData.coins;
+            const pct = Math.min(100, Math.max(12, Math.round((savedData.xp % 200) / 200 * 100)));
+            document.getElementById('ui-xp-bar').style.width = `${pct}%`;
+
+            document.getElementById('ui-answered-count').innerText = session.answeredCount;
+            document.getElementById('ui-correct-count').innerText = session.correctCount;
+            document.getElementById('item-dice-qty').innerText = savedData.items.controlDice;
+            document.getElementById('item-shield-qty').innerText = savedData.items.shield;
+
+            const rem = getRemainingUnplayedQuestions().length;
+            document.getElementById('ui-remaining-q-badge').innerText = `剩 ${rem} 題`;
+        }
+
+        // =========================================================================
+        // 2. 第五週完整 75 題原創延伸題庫（五合一多元題型各 15 題，共 75 題）
+        // =========================================================================
+        const RAW_BANK = {
+            // 【類型 1：翰林煉字坊 15 題】
+            alchemy: [
+                { id: "W05-01", source: "P.58 字音字形 #01", concept: "「饋」贈字形與部首", wordMeaning: "贈送禮物、財物（讀 ㄎㄨㄟˋ）", wordBefore: "", wordAfter: "贈", correctRadical: "貝", correctRoot: "貴", radicals: ["貝", "食", "言", "金"], roots: ["貴", "遺", "匱", "潰"], hint: "古代用貝殼當貨幣，送禮物跟財物有關，所以找「貝」部！", threePartExp: { core: "「饋」從「貝」部，右邊為「貴」，讀 ㄎㄨㄟˋ，本義為進獻食物或贈送財物。", deep: "古人送禮常以財貨為主，因此字形保留了代表財富的「貝」字旁。", trap: "「遺（ㄧˊ）」是遺留；「匱（ㄎㄨㄟˋ）」是缺乏（如不虞匱乏），部首是「匚」而非「貝」。" }, checkQuiz: { q: "「饋贈」的「饋」之所以用「貝」字旁，是因為它原本跟什麼有關？", options: ["財物與禮物", "木頭器具", "水流方向"], ansIdx: 0 } },
+                { id: "W05-02", source: "P.58 字音字形 #02", concept: "「暱」稱字形與部首", wordMeaning: "親近、親密的小名（讀 ㄋㄧˋ）", wordBefore: "", wordAfter: "稱", correctRadical: "日", correctRoot: "匿", radicals: ["日", "氵", "目", "心"], roots: ["匿", "弱", "若", "溺"], hint: "左邊是太陽「日」，右邊是隱藏的「匿」。", threePartExp: { core: "「暱」為「日」部＋「匿」，讀 ㄋㄧˋ，指親近、親熱，如「親暱」、「暱稱」。", deep: "字形中「匿」兼表讀音，日常相處親近即為「暱」。", trap: "同音字「溺」是三點水（氵），指淹沒或沉迷（如溺水、溺愛），千萬別寫錯部首。" }, checkQuiz: { q: "下列哪一個詞語應該使用三點水的「溺」？", options: ["過分「溺」愛孩子", "幫寵物取「溺」稱", "兩人舉止親「溺」"], ansIdx: 0 } },
+                { id: "W05-03", source: "P.58 字音字形 #03", concept: "「省」思多音字辨析", wordMeaning: "自我檢討反省（讀 ㄒㄧㄥˇ）", wordBefore: "", wordAfter: "思", correctRadical: "目", correctRoot: "少", radicals: ["目", "心", "言", "日"], roots: ["少", "小", "生", "升"], hint: "上半部是「少」，下半部是眼睛「目」。", threePartExp: { core: "「省」由「少」與「目」組成，讀 ㄒㄧㄥˇ 時指自我察看、檢討（如省思、反省）。", deep: "用眼睛仔細察看自己的言行缺失，就是「省思」的本義。", trap: "當讀 ㄕㄥˇ 時，意思是節約（省錢）或行政區（臺灣省），破音字在私中極常考。" }, checkQuiz: { q: "在「吾日三省吾身」這句話中，「省」的正確讀音為何？", options: ["ㄒㄧㄥˇ", "ㄕㄥˇ", "ㄕㄥ"], ansIdx: 0 } },
+                { id: "W05-04", source: "P.58 字音字形 #04", concept: "「乍」看之下形近字", wordMeaning: "剛開始、忽然之間（讀 ㄓㄚˋ）", wordBefore: "", wordAfter: "看之下", correctRadical: "丿", correctRoot: "乍", radicals: ["丿", "言", "火", "亻"], roots: ["乍", "作", "詐", "炸"], hint: "不加任何偏旁，單獨一個「乍」字（丿部）。", threePartExp: { core: "「乍」本義為忽然、剛開始，如「乍看之下」、「初來乍到」、「乍暖還寒」。", deep: "表示時間極短暫或第一眼產生的印象，與後續深入觀察形成對比。", trap: "加言字旁「詐」是欺騙；加火字旁「炸」是油炸；加人字旁「作」是工作。" }, checkQuiz: { q: "形容春天剛到時「忽暖忽冷」，應該寫成哪一個字？", options: ["「乍」暖還寒", "「詐」暖還寒", "「作」暖還寒"], ansIdx: 0 } },
+                { id: "W05-05", source: "P.58 字音字形 #05", concept: "冰「屑」字形結構", wordMeaning: "細小的粉末、碎末（讀 ㄒㄧㄝˋ）", wordBefore: "冰", wordAfter: "", correctRadical: "尸", correctRoot: "肖", radicals: ["尸", "廣", "厂", "戶"], roots: ["肖", "削", "消", "宵"], hint: "外面是「尸」字頭，裡面是「肖」（不是「月」喔！）。", threePartExp: { core: "「屑」是「尸」部＋「肖」，讀 ㄒㄧㄝˋ，指碎末（如冰屑、木屑），也指瑣碎之事（不屑）。", deep: "「不屑一顧」原指認為太細小瑣碎而不值得看一眼，引申為輕視。", trap: "內部是「肖」（上面三點小），常被誤寫成「月」或「有」；注意部首是「尸」不是「广」。" }, checkQuiz: { q: "「不屑一顧」中的「屑」字，部首是什麼？", options: ["尸部", "月部", "广部"], ansIdx: 0 } },
+                { id: "W05-06", source: "P.58 字音字形 #06", concept: "油「炸」破音字辨析", wordMeaning: "將食物放入熱油中煮熟（讀 ㄓㄚˊ）", wordBefore: "油", wordAfter: "", correctRadical: "火", correctRoot: "乍", radicals: ["火", "食", "氵", "灬"], roots: ["乍", "作", "炸", "昨"], hint: "烹調需要用「火」，右邊聲符是「乍」。", threePartExp: { core: "「炸」為「火」部＋「乍」。作烹飪法「油炸」時讀 ㄓㄚˊ（二聲）；作「爆炸」時讀 ㄓㄚˋ（四聲）。", deep: "同一個字形因詞性與語境不同而產生二聲與四聲的破音變化。", trap: "許多人日常口語把「炸雞」念成四聲，但標準國語「油炸」必讀二聲 ㄓㄚˊ！" }, checkQuiz: { q: "下列哪一個詞語中的「炸」，讀音與「油炸」相同（皆讀 ㄓㄚˊ）？", options: ["「炸」排骨", "「炸」彈開花", "「炸」裂開來"], ansIdx: 0 } },
+                { id: "W05-07", source: "P.58 字音字形 #07", concept: "篾「簟」生難字辨識", wordMeaning: "竹子編成的涼席（讀 ㄉㄧㄢˋ）", wordBefore: "篾", wordAfter: "", correctRadical: "竹", correctRoot: "覃", radicals: ["竹", "艹", "木", "糸"], roots: ["覃", "潭", "譚", "早"], hint: "竹席是用「竹」子編的，下面聲符是「覃」（讀 ㄊㄢˊ）。", threePartExp: { core: "「篾簟」讀 ㄇㄧㄝˋ ㄉㄧㄢˋ，指細竹片編織的竹席，常出現於古詩詞描寫夏夜乘涼。", deep: "蘇軾〈浣溪沙〉「軟草平莎過雨新，輕沙走馬路無塵」類古詩常考竹器名稱。", trap: "「簟」上下結構，上面是「竹」頭，下面是「覃」（西＋早），切勿寫成草字頭。" }, checkQuiz: { q: "「篾簟」是一種用什麼材質編成的日常用品？", options: ["竹片編成的涼席", "羊毛織成的地毯", "陶土燒製的枕頭"], ansIdx: 0 } },
+                { id: "W05-08", source: "P.58 字音字形 #08", concept: "炊煙「裊」裊字形", wordMeaning: "煙氣輕盈繚繞上升（讀 ㄋㄧㄠˇ）", wordBefore: "炊煙", wordAfter: "裊", correctRadical: "衣", correctRoot: "鳥", radicals: ["衣", "女", "糸", "氵"], roots: ["鳥", "島", "梟", "烏"], hint: "上面是「鳥」（少一橫），下面是「衣」服的衣！", threePartExp: { core: "「裊」由「鳥」與「衣」組成，讀 ㄋㄧㄠˇ，形容煙霧細長柔美地向上飄散。", deep: "陶淵明〈歸園田居〉「曖曖遠人村，依依墟里煙」即描繪炊煙裊裊的田園靜謐感。", trap: "「裊」屬於「衣」部，不要誤認成「鳥」部；另外「梟」雄則是上面「鳥」、下面「木」。" }, checkQuiz: { q: "「炊煙裊裊」的「裊」字，查字典時應該查哪一個部首？", options: ["衣部", "鳥部", "火部"], ansIdx: 0 } },
+                { id: "W05-09", source: "P.58 字音字形 #09", concept: "大聲「嚷」嚷字音字形", wordMeaning: "大聲喊叫、吵鬧（讀 ㄖㄤ）", wordBefore: "大聲", wordAfter: "嚷", correctRadical: "口", correctRoot: "襄", radicals: ["口", "言", "手", "土"], roots: ["襄", "讓", "壤", "鑲"], hint: "用嘴巴喊叫所以是「口」部，右邊是「襄」（讀 ㄒㄧㄤ）。", threePartExp: { core: "「嚷」為「口」部＋「襄」。在「大聲嚷嚷」中讀輕聲 ㄖㄤ，單用「叫嚷」時讀 ㄖㄤˇ。", deep: "「襄」作為聲符可衍生出一整串形聲字家族（讓、壤、鑲、攘）。", trap: "「攘」是提手旁（熙熙攘攘、攘外安內）；「壤」是土部（土壤、天壤之別）。" }, checkQuiz: { q: "「熙熙□□，皆為利來」形容人潮擁擠熱鬧，空格應填哪個字？", options: ["攘（提手旁）", "嚷（口字旁）", "壤（土字旁）"], ansIdx: 0 } },
+                { id: "W05-10", source: "P.58 字音字形 #10", concept: "豪放不「羈」字義與字形", wordMeaning: "不受世俗禮法拘束（讀 ㄐㄧ）", wordBefore: "豪放不", wordAfter: "", correctRadical: "网", correctRoot: "革馬", radicals: ["网", "馬", "革", "糸"], roots: ["革馬", "奇", "騎", "羈"], hint: "最上面是「网」（罒），左邊「革」右邊「馬」。", threePartExp: { core: "「羈」從「网」部，下為「革」與「馬」，本義是套在馬頭上的籠頭（馬絡頭），引申為束縛。", deep: "李白個性「豪放不羈」，意指像脫去籠頭的駿馬一樣灑脫自由，不受世俗拘束。", trap: "常見錯別字會少寫最上面的「罒」，或把左邊「革」寫成「廿」，務必看清三部件結構。" }, checkQuiz: { q: "「羈」的本義是套在馬頭上的籠頭，因此「無所羈絆」的意思是？", options: ["沒有任何牽掛與束縛", "馬匹跑得非常緩慢", "找不到回家的路"], ansIdx: 0 } },
+                { id: "W05-11", source: "P.58 字音字形 #11", concept: "「敷」衍字形與部首", wordMeaning: "做事不負責任、隨便應付（讀 ㄈㄨ）", wordBefore: "", wordAfter: "衍", correctRadical: "攵", correctRoot: "旉", radicals: ["攵", "氵", "艹", "手"], roots: ["旉", "甫", "傅", "博"], hint: "左邊是「旉」（甫＋方），右邊是反文旁「攵」。", threePartExp: { core: "「敷」從「攵」（反文旁），讀 ㄈㄨ，原指鋪開、陳述，在「敷衍」中指馬虎應付。", deep: "成語「入不敷出」的「敷」是「足夠」的意思（收入不夠支出）。", trap: "右邊是四筆的「攵」，不是三筆的「文」；左下方是「方」不是「萬」。" }, checkQuiz: { q: "在成語「入不敷出」中，「敷」字的意思是什麼？", options: ["足夠、充足", "塗抹藥膏", "隨便應付"], ansIdx: 0 } },
+                { id: "W05-12", source: "P.58 字音字形 #13", concept: "「耗」費字形結構", wordMeaning: "消耗、花費時間或精力（讀 ㄏㄠˋ）", wordBefore: "", wordAfter: "費", correctRadical: "耒", correctRoot: "毛", radicals: ["耒", "木", "禾", "車"], roots: ["毛", "手", "宅", "托"], hint: "左邊是耕田農具「耒」（讀 ㄌㄟˇ），右邊是「毛」。", threePartExp: { core: "「耗」從「耒」部，右為「毛」，讀 ㄏㄠˋ，指減損、消耗（如耗費、消耗、噩耗）。", deep: "「耒」是古代翻土的農具，與耕作相關的字（如耕、耘、耗）都歸在耒部。", trap: "左邊「耒」上面有三橫（一短橫加「未」），常被少寫一橫誤寫成「木」部！" }, checkQuiz: { q: "「噩耗」一詞在文章中通常用來指稱什麼消息？", options: ["不幸或令人震驚的壞消息", "浪費金錢的消費紀錄", "農作物豐收的喜訊"], ansIdx: 0 } },
+                { id: "W05-13", source: "P.58 字音字形 #14", concept: "「縱」使多音字與字形", wordMeaning: "即使、就算（讀 ㄗㄨㄥˋ）", wordBefore: "", wordAfter: "使", correctRadical: "糸", correctRoot: "從", radicals: ["糸", "彳", "言", "手"], roots: ["從", "徒", "蹤", "叢"], hint: "左邊是絞絲旁「糸」，右邊是「從」。", threePartExp: { core: "「縱」從「糸」＋「從」，讀 ㄗㄨㄥˋ，有「即使」（縱使）、「放任」（縱容）與「直向」（縱橫）之意。", deep: "作為假設連詞「縱使……也……」時，語氣比「即使」更強烈，強調極端假設下的堅持。", trap: "足字旁的「蹤」專指足跡（追蹤、無影無蹤）；絞絲旁的「縱」才用於「縱使、縱橫」。" }, checkQuiz: { q: "下列哪一個詞語必須使用絞絲旁的「縱」？", options: ["「縱」橫天下", "追「縱」線索", "失「縱」人口"], ansIdx: 0 } },
+                { id: "W05-14", source: "P.58 字音字形 #17", concept: "大費周「章」成語字形", wordMeaning: "辦成一件事而花費極大工夫（讀 ㄓㄤ）", wordBefore: "大費周", wordAfter: "", correctRadical: "立", correctRoot: "早", radicals: ["立", "氵", "彡", "阝"], roots: ["早", "章", "彰", "障"], hint: "上面是「立」，下面是「早」，不加任何偏旁！", threePartExp: { core: "「大費周章」的「章」從「立」部，指周折、費力。全句指為了辦事花費許多周折與精力。", deep: "與「小題大作」常在閱讀測驗中用來對比做事是否符合比例原則。", trap: "常被誤寫成三撇旁的「彰」（表彰、相得益彰）或耳朵旁的「障」（障礙）。" }, checkQuiz: { q: "下列哪一個成語的用字完全正確？", options: ["相得益「彰」", "大費周「彰」", "「章」礙重重"], ansIdx: 0 } },
+                { id: "W05-15", source: "P.58 字音字形 #20", concept: "毫不「遜」色成語辨析", wordMeaning: "不比別人差（讀 ㄒㄩㄣˋ）", wordBefore: "毫不", wordAfter: "色", correctRadical: "辶", correctRoot: "孫", radicals: ["辶", "心", "氵", "言"], roots: ["孫", "遜", "汛", "訊"], hint: "外圍是走之底「辶」，裡面是子孫的「孫」。", threePartExp: { core: "「遜」為「辶」部＋「孫」，讀 ㄒㄩㄣˋ，本義為退讓、謙虛，引申為比不上（遜色）。", deep: "「毫不遜色」指一點也不比別人差，常在人物傳記或競賽報導中形容實力相當。", trap: "「訊」是言部（通訊）；「汛」是水部（防汛期）；只有「遜」才是走之底。" }, checkQuiz: { q: "「謙遜」與「毫不遜色」中的「遜」字，部首是什麼？", options: ["辵部（辶）", "子部", "言部"], ansIdx: 0 } }
+            ],
+
+            // 【類型 2：詩社擂台 15 題】
+            cardBattle: [
+                { id: "W05-16", source: "P.59 經典基本功・李白〈怨情〉", concept: "〈怨情〉詩眼與情感表達", passageTitle: "📜 唐・李白〈怨情〉原文", passage: "美人捲珠簾，深坐蹙蛾眉。\n但見淚痕濕，不知心恨誰？", enemyName: "青蓮劍客・李白", enemyQuote: "「美人捲珠簾，深坐蹙蛾眉。但見淚痕濕，不知心恨誰？」", prompt: "李白這首五言絕句的標題是〈怨情〉，全詩卻沒有直接寫出「怨」字，而是透過哪個細節傳達哀怨？", cards: [{ label: "深坐蹙蛾眉、淚痕濕", desc: "以皺眉與淚痕的具體神態含蓄烘托", value: "神態烘托" }, { label: "捲起珠簾高聲歌唱", desc: "以豪邁奔放的動作抒發喜悅", value: "高歌" }, { label: "寫信痛罵負心漢", desc: "用直白激烈言語指責對方", value: "寫信" }], correctValue: "神態烘托", hint: "看看第二句和第三句描寫美人臉上的表情和眼淚！", threePartExp: { core: "「蹙」是緊皺的意思，「蛾眉」指女子細長彎曲的眉毛。「但見」是「只見」的意思。", deep: "詩人運用「不言怨而怨自見」的高妙手法，最後一句「不知心恨誰」留下無盡想像空間，比直接喊怨更動人。", trap: "「但」在古詩中常作「只、僅」解（如「但聞人語響」），不是現代白話的「但是」。" }, checkQuiz: { q: "在古詩「但見淚痕濕」中，「但」字的意思是什麼？", options: ["只、僅", "但是、不過", "早晨"], ansIdx: 0 } },
+                { id: "W05-17", source: "P.59 李白〈怨情〉延伸賞析", concept: "〈怨情〉空間與時間推移", passageTitle: "📜 唐・李白〈怨情〉原文", passage: "美人捲珠簾，深坐蹙蛾眉。\n但見淚痕濕，不知心恨誰？", enemyName: "詩社考官・方寸夫子", enemyQuote: "「美人從『捲珠簾』到『深坐』，再到臉上『淚痕濕』……」", prompt: "從「捲珠簾」盼望到「深坐」落淚，這段描寫暗示了什麼？", cards: [{ label: "等待時間極長，希望落空轉為哀怨", desc: "由動態期盼轉為靜坐神傷", value: "久候落空" }, { label: "剛起床覺得陽光太刺眼", desc: "單純描寫早晨打哈欠流淚", value: "刺眼" }, { label: "準備出門參加宮廷宴會", desc: "表現梳妝打扮的忙碌心情", value: "宴會" }], correctValue: "久候落空", hint: "如果剛捲起珠簾就等到人，就不會「深坐」到眼淚都濕了臉龐囉！", threePartExp: { core: "「深坐」指久坐不動，神情專注而沉鬱，顯示美人盼望已久卻始終未見歸人。", deep: "動作由「捲（動）」轉為「坐（靜）」，情緒由「期盼」轉為「失望與怨恨」，層次極為細膩。", trap: "切忌望文生義把「淚痕濕」當成吹風流眼淚，要結合標題〈怨情〉理解其相思之苦。" }, checkQuiz: { q: "〈怨情〉一詩共有四句、每句五字，在格律上屬於哪一種詩體？", options: ["五言絕句", "七言絕句", "五言律詩"], ansIdx: 0 } },
+                { id: "W05-18", source: "P.61 轉化法挑戰 #01", concept: "轉化法：物性化（人→物）", enemyName: "修辭守護者・花神", enemyQuote: "「美人凋謝，令人惋惜。」", prompt: "把有生命的「美人」當作花草植物（物）來描寫「凋謝」，屬於哪一種轉化法？", cards: [{ label: "物性化（擬物）", desc: "將「人」當作「物」來描寫（人→物）", value: "物性化" }, { label: "人性化（擬人）", desc: "將「物」賦予「人」的動作情感", value: "人性化" }, { label: "擬虛為實（形象化）", desc: "將「抽象觀念」化為「具體可感物」", value: "擬虛為實" }], correctValue: "物性化", hint: "主角是「人（美人）」，動詞卻是植物才會有的「凋謝」！", threePartExp: { core: "「凋謝」本指草木花葉枯萎脫落，這裡用來形容人（美人）的逝去或容顏衰老。", deep: "轉化法分為三類：物→人（人性化）、人→物或甲物→乙物（物性化）、抽象→具體（擬虛為實）。", trap: "很多同學一看到「美人」就誤以為是擬人法，但擬人法是「物變成人的樣子」，這裡剛好相反是「人變成花草」！"}, checkQuiz: { q: "下列哪一句與「美人凋謝」一樣屬於「物性化（人→物）」？", options: ["他氣得像火山一樣爆發了（人→物）", "小草在微風中點頭微笑（物→人）", "把回憶風乾下酒（抽象→具體）"], ansIdx: 0 } },
+                { id: "W05-19", source: "P.61 轉化法挑戰 #02", concept: "轉化法：人性化（物→人）", enemyName: "月宮仙子・嫦娥", enemyQuote: "「月亮菩薩還是聽我的禱告的。」", prompt: "把無生命的「月亮」寫成能「聽禱告」的神明／人，應該打出哪一張修辭卡？", cards: [{ label: "人性化（擬人）", desc: "賦予無生命事物「人」的動作與思想", value: "人性化" }, { label: "物性化（擬物）", desc: "把人當作物來寫", value: "物性化" }, { label: "擬虛為實（形象化）", desc: "把抽象時間情感寫成實體", value: "擬虛為實" }], correctValue: "人性化", hint: "月亮本身沒有耳朵，卻能「聽我的禱告」，這是誰才有的能力？", threePartExp: { core: "「聽禱告」是人才具備的聽覺與情感互動能力，賦予「月亮」人的行為，即為人性化（擬人法）。", deep: "透過人性化修辭，讓冰冷的天體變得溫柔有情，拉近了人與自然的距離。", trap: "注意區分「月亮」是具體無生命物體（物→人），而非抽象概念。" }, checkQuiz: { q: "「月亮菩薩還是聽我的禱告的」運用了什麼修辭技巧？", options: ["轉化法中的人性化", "轉化法中的物性化", "轉化法中的擬虛為實"], ansIdx: 0 } },
+                { id: "W05-20", source: "P.61 轉化法挑戰 #03", concept: "轉化法：擬虛為實", enemyName: "心靈魔術師・憂鬱", enemyQuote: "「你的嘆息，應該被快樂絞殺，面對著明天歌唱。」", prompt: "「嘆息」與「快樂」都是看不見的情緒，卻被寫成能「絞殺」與「歌唱」，屬於哪一種轉化？", cards: [{ label: "擬虛為實（形象化）", desc: "將「抽象」的情感觀念化為「具體」形象", value: "擬虛為實" }, { label: "物性化（擬物）", desc: "將人當作無生命物體描寫", value: "物性化" }, { label: "誇飾法", desc: "誇大其詞超過客觀事實", value: "誇飾" }], correctValue: "擬虛為實", hint: "先判斷主角「嘆息」和「快樂」是摸得到還是摸不到的「抽象情感」？", threePartExp: { core: "「嘆息」與「快樂」屬於無形的抽象情緒（虛），作者讓它們具備「絞殺、歌唱」的具體生命動作（實）。", deep: "在私中考試中，只要主詞是「愛、恨、時間、回憶、嘆息、快樂」等抽象名詞並給予具體動作，首選「擬虛為實」。", trap: "有些同學看到「歌唱」會選人性化，但講義 P.60 明確歸類：主詞為「抽象情感」時歸入「擬虛為實」！" }, checkQuiz: { q: "判斷「擬虛為實」最關鍵的第一步是什麼？", options: ["看被描寫的主體是不是「抽象的情感、時間或觀念」", "看句子裡有沒有出現「好像」兩個字", "看句子是不是超過二十個字"], ansIdx: 0 } },
+                { id: "W05-21", source: "P.61 轉化法挑戰 #04", concept: "轉化法：物性化（人→鳥）", enemyName: "飛翔少年・翼", enemyQuote: "「別人是用兩隻腳走路，他卻是長著翅膀飛的。」", prompt: "把「他（人）」寫成「長著翅膀飛（鳥類動物）」，屬於哪一種轉化法？", cards: [{ label: "物性化（擬物）", desc: "將「人」當作「動物／物」來描寫", value: "物性化" }, { label: "人性化（擬人）", desc: "將動物寫得像人一樣說話", value: "人性化" }, { label: "擬虛為實（形象化）", desc: "將抽象觀念具象化", value: "擬虛為實" }], correctValue: "物性化", hint: "「他」是人，卻擁有鳥類才有的「翅膀」，這是「人 → 物」！", threePartExp: { core: "把人當作飛鳥來描寫（長翅膀飛），將人的性質轉化為動物（物），屬於「物性化」。", deep: "生動刻畫出主角行動敏捷、充滿想像力與不受拘束的特質。", trap: "別看到「翅膀飛」就以為是誇飾法，重點在於把「人」擬作「鳥（物）」的性質轉變。" }, checkQuiz: { q: "下列哪一個句子同樣是把「人」擬作「動物（物性化）」？", options: ["他一聽到放學鐘聲，立刻撒腿狂奔，像脫韁野馬衝出校門", "小鳥在枝頭開心地唱著早安歌", "寂寞像一張大網籠罩著我"], ansIdx: 0 } },
+                { id: "W05-22", source: "P.61 轉化法挑戰 #05", concept: "轉化法：擬虛為實（觸覺化）", enemyName: "心頭刺客・喜悅", enemyQuote: "「好銳利的喜悅刺上我的心頭。」", prompt: "「喜悅」是無形的情緒，卻被寫成「銳利、能刺上心頭」的具體尖銳物，應打出哪張牌？", cards: [{ label: "擬虛為實（形象化）", desc: "抽象情緒化為具體可觸摸的尖銳物", value: "擬虛為實" }, { label: "人性化（擬人）", desc: "無生命物體擬作人", value: "人性化" }, { label: "物性化（擬物）", desc: "人擬作物", value: "物性化" }], correctValue: "擬虛為實", hint: "「喜悅」摸不到，作者卻用「銳利」、「刺」讓它變成像針或刀一樣的具體物體！", threePartExp: { core: "把抽象的「喜悅」轉化為具有「銳利」鋒芒、能「刺」人的具體實體，是經典的擬虛為實。", deep: "用痛覺詞彙「刺」來形容「喜悅」，反而凸顯出這份驚喜來得又急又強烈。", trap: "考題最愛考這句經典名句，只要記住「喜悅＝抽象情感」，就不會誤判成物性化。" }, checkQuiz: { q: "「好銳利的喜悅刺上我的心頭」把抽象的喜悅轉化為哪一種感官形象？", options: ["尖銳可刺人的具體觸覺形象", "悠揚悅耳的音樂聽覺形象", "香甜可口的味覺形象"], ansIdx: 0 } },
+                { id: "W05-23", source: "P.61 轉化法挑戰 #06", concept: "轉化法：擬虛為實（視覺化）", enemyName: "煙雲仙子・輕煙", enemyQuote: "「她的快樂已成一縷輕煙，飄的無影無蹤了。」", prompt: "將抽象的「快樂」寫成看得到、會飄散的「一縷輕煙」，屬於哪種轉化？", cards: [{ label: "擬虛為實（形象化）", desc: "抽象情緒化為具體可見的煙霧", value: "擬虛為實" }, { label: "人性化（擬人）", desc: "賦予煙霧人的思想", value: "人性化" }, { label: "借代法", desc: "借部分特徵代替全體", value: "借代" }], correctValue: "擬虛為實", hint: "「快樂」本來看不見，現在變成「一縷輕煙」飄走了！", threePartExp: { core: "「快樂」是抽象心理感受（虛），化為具體可見、隨風飄散的「輕煙」（實），屬於擬虛為實。", deep: "以輕煙的易散特性，精準傳達出快樂短暫即逝的惆悵感。", trap: "注意區分：這句沒有用「好像」所以不是明喻，而是直接把抽象快樂轉化為實體輕煙。" }, checkQuiz: { q: "作者將快樂寫成「一縷輕煙，飄的無影無蹤」，主要想表達什麼？", options: ["快樂非常短暫，很快就消逝了", "房間裡有人在生火煮飯", "快樂可以裝在瓶子裡保存"], ansIdx: 0 } },
+                { id: "W05-24", source: "P.61 轉化法挑戰 #08", concept: "轉化法：人性化（身體部位擬人）", enemyName: "低頭族克星・關節", enemyQuote: "「頸部和背部的關節也往往因為低頭太久，不時向我提出嚴重抗議。」", prompt: "把身體的「關節」寫成會「提出嚴重抗議」的人，屬於哪一種轉化法？", cards: [{ label: "人性化（擬人）", desc: "賦予身體器官人的語言與抗爭行為", value: "人性化" }, { label: "物性化（擬物）", desc: "把人寫成機器零件", value: "物性化" }, { label: "擬虛為實（形象化）", desc: "把抽象時間寫成實體", value: "擬虛為實" }], correctValue: "人性化", hint: "「提出嚴重抗議」是人才會做的溝通與抗議行為！", threePartExp: { core: "「關節」屬於身體器官（無獨立人格之物），賦予它「提出嚴重抗議」的人類語言行為，屬於人性化。", deep: "用擬人法幽默表達長時間低頭滑手機或看書造成的痠痛不適。", trap: "別因為關節長在人身上就選物性化，這裡是把「關節」當成會說話抗議的「人」！" }, checkQuiz: { q: "「關節向我提出嚴重抗議」其實是指身體出現了什麼狀況？", options: ["低頭太久導致頸背痠痛不適", "關節正在參加街頭遊行", "關節發出清脆的音樂聲"], ansIdx: 0 } },
+                { id: "W05-25", source: "P.61 轉化法挑戰 #09", concept: "轉化法：物性化（鬍鬚→苔蘚）", enemyName: "蒼老隱士・鬍鬚", enemyQuote: "「不妨縱容你滿腮的苔蘚。」", prompt: "作者把男人的「滿腮鬍鬚」當作植物「苔蘚」來描寫，屬於哪一種轉化？", cards: [{ label: "物性化（擬物）", desc: "將人的鬍鬚當作植物「苔蘚」描寫", value: "物性化" }, { label: "人性化（擬人）", desc: "將苔蘚寫得像人一樣說話", value: "人性化" }, { label: "擬虛為實（形象化）", desc: "將抽象觀念具象化", value: "擬虛為實" }], correctValue: "物性化", hint: "人的臉頰上不會真的長出青苔，作者是用植物「苔蘚」來寫「鬍渣」！", threePartExp: { core: "將人臉上的「鬍鬚」轉化為潮濕岩石上的植物「苔蘚」，屬於「人（部位）→ 物」的物性化。", deep: "「縱容」一詞更添幾分隨性不修邊幅的幽默與滄桑感。", trap: "這句沒有出現「鬍鬚」二字，必須先讀懂「滿腮的苔蘚」指的是滿臉鬍渣，才能正確判斷。" }, checkQuiz: { q: "句中的「滿腮的苔蘚」實際上是指什麼？", options: ["臉頰兩側長出的濃密鬍鬚", "臉上沾到了池塘邊的青苔", "下巴長出了綠色的樹葉"], ansIdx: 0 } },
+                { id: "W05-26", source: "P.61 轉化法挑戰 #11", concept: "轉化法：擬虛為實（行為擬人化）", enemyName: "自律教練・習慣", enemyQuote: "「這是惡習慣戰勝我們的好機會。」", prompt: "把無形的「惡習慣」寫成能夠「戰勝」我們的對手，屬於哪一種轉化？", cards: [{ label: "擬虛為實（形象化）", desc: "將抽象的「惡習慣」化為具體交戰對手", value: "擬虛為實" }, { label: "物性化（擬物）", desc: "將人當作物來寫", value: "物性化" }, { label: "映襯法", desc: "兩種相反觀念對照", value: "映襯" }], correctValue: "擬虛為實", hint: "「惡習慣」是一種抽象的行為傾向，現在卻能像將軍一樣「戰勝」人！", threePartExp: { core: "「惡習慣」是抽象觀念，作者賦予它「戰勝」的具體交鋒動作，將無形阻力具象化。", deep: "提醒人們壞習慣具有主動侵蝕自律的力量，必須時刻警覺。", trap: "遇到「習慣、時間、命運、考驗」這類抽象名詞做出具體動作時，一律歸類為擬虛為實。" }, checkQuiz: { q: "「惡習慣戰勝我們」把抽象的習慣轉化為什麼形象？", options: ["會與人交戰並取得勝利的具體對手", "一隻會飛的小鳥", "一塊冰冷的石頭"], ansIdx: 0 } },
+                { id: "W05-27", source: "P.61 轉化法挑戰 #15", concept: "轉化法：擬虛為實（時間液體化）", enemyName: "時光旅人・朱自清", enemyQuote: "「我的日子滴在時間的流裡，沒有聲音，也沒有影子。」", prompt: "把抽象無形的「日子」寫成可以「滴」進水裡的液體，屬於哪一種轉化？", cards: [{ label: "擬虛為實（形象化）", desc: "將抽象「時間／日子」化為具體水滴", value: "擬虛為實" }, { label: "人性化（擬人）", desc: "將時間寫成會說話的人", value: "人性化" }, { label: "物性化（擬物）", desc: "將人寫成水滴", value: "物性化" }], correctValue: "擬虛為實", hint: "「日子」是時間概念，卻用「滴」字讓它變成一滴水融入河流中！", threePartExp: { core: "朱自清〈匆匆〉名句！將抽象的時間單位「日子」轉化為具體的水滴，融入「時間的流」裡。", deep: "水滴落入大海瞬間消失無蹤，生動傳達出光陰飛逝卻無聲無息的感慨。", trap: "這是私中國文必考名句，只要看到「時間、日子、歲月」化為水流或水滴，必選擬虛為實。" }, checkQuiz: { q: "「日子滴在時間的流裡，沒有聲音，也沒有影子」主要抒發了什麼情感？", options: ["感嘆時光在無聲無息中飛逝", "描寫下雨天屋簷滴水的聲音", "形容溪水非常清澈見底"], ansIdx: 0 } },
+                { id: "W05-28", source: "P.62 轉化法挑戰 #17", concept: "轉化法：人性化（古詩經典名句）", enemyName: "詞壇豪傑・辛棄疾", enemyQuote: "「我見青山多嫵媚，料青山見我應如是。」", prompt: "辛棄疾把「青山」寫得姿態「嫵媚」，而且還會「見我」並產生相同感受，屬於哪種轉化？", cards: [{ label: "人性化（擬人）", desc: "賦予無生命的「青山」人的神態與情感", value: "人性化" }, { label: "物性化（擬物）", desc: "把自己寫成一棵樹", value: "物性化" }, { label: "擬虛為實（形象化）", desc: "把抽象情感具象化", value: "擬虛為實" }], correctValue: "人性化", hint: "青山本來是石頭與樹木組成的自然景物，現在卻變得「嫵媚」又會「看我」！", threePartExp: { core: "「嫵媚」形容女子姿態美好可愛，「見我應如是」指青山看我應該也是如此。將青山完全擬人化。", deep: "人與自然相互欣賞、彼此契合，展現出物我合一的豁達胸襟。", trap: "「如是」是「如此、這樣」的意思，閱讀古詩詞時常出現。" }, checkQuiz: { q: "「料青山見我應如是」中的「料」字，在這裡的意思是什麼？", options: ["料想、推測", "材料、原料", "照顧、料理"], ansIdx: 0 } },
+                { id: "W05-29", source: "P.62 轉化法挑戰 #21", concept: "轉化法：擬虛為實（余光中名句）", enemyName: "現代詩人・余光中", enemyQuote: "「折一張闊些的荷葉，包一片月光回去，回去夾在唐詩裡，扁扁地，像壓過的相思。」", prompt: "把無形的「月光」用荷葉「包起來」，又把「相思」寫成「壓過的」實體，屬於哪種轉化？", cards: [{ label: "擬虛為實（形象化）", desc: "光影與抽象情感皆化為可包裹壓平的實物", value: "擬虛為實" }, { label: "人性化（擬人）", desc: "荷葉開口唱歌", value: "人性化" }, { label: "物性化（擬物）", desc: "人變成荷葉", value: "物性化" }], correctValue: "擬虛為實", hint: "「月光」抓不住、「相思」摸不到，作者卻把它們當成書籤一樣包起來壓平！", threePartExp: { core: "「月光」（無形光影）能用荷葉包裹，「相思」（抽象情感）能夾在書頁裡壓扁，極致展現擬虛為實。", deep: "把自然美景與深沉思念融合進唐詩書頁，充滿詩意與畫面感。", trap: "雖然句中有「像壓過的相思」帶了「像」字，但整體核心技巧是將無形之物實體化的轉化法。" }, checkQuiz: { q: "下列哪一個詞語在句中被作者當成了「有重量、有形體的實物」來描寫？", options: ["月光與相思", "荷葉與唐詩", "折與夾"], ansIdx: 0 } },
+                { id: "W05-30", source: "P.69 精選試題 #20", concept: "修辭綜合判斷：擬人＋排比", enemyName: "植物學家・蒲公英", enemyQuote: "「它的種子會飛、會游泳，還會坐火車、搭飛機。」", prompt: "這句話同時運用了哪兩種修辭技巧？", cards: [{ label: "擬人法 ＋ 排比法", desc: "種子像人搭交通工具＋三項以上相似結構", value: "擬人排比" }, { label: "譬喻法 ＋ 誇飾法", desc: "打比方＋誇大描寫", value: "譬喻誇飾" }, { label: "感嘆法 ＋ 設問法", desc: "抒發感嘆＋自問自答", value: "感嘆設問" }], correctValue: "擬人排比", hint: "種子居然會「坐火車、搭飛機」（像人一樣），而且連續用了「會……、會……、還會……」三種相似句型！", threePartExp: { core: "「坐火車、搭飛機」賦予植物種子人類搭乘交通工具的行為（擬人法）；連續使用「會……、會……、還會……」結構相似的句式達三項以上（排比法）。", deep: "生動說明植物種子藉由風力、水力及人類交通工具傳播到各地。", trap: "排比法必須有「三項或三項以上」結構相似的詞語或句子，兩項只能叫對偶或並列。" }, checkQuiz: { q: "構成「排比法」的基本條件，至少需要幾個結構相似的詞語或句子？", options: ["三個（含）以上", "只要兩個就夠了", "一定要五個以上"], ansIdx: 0 } }
+            ],
+
+            // 【類型 3：大理寺公堂 15 題】
+            court: [
+                { id: "W05-31", source: "P.65 精選試題 #02", concept: "成語「顛沛流離」語意矛盾", caseTitle: "案件 01：成語誤用搜查線", suspectName: "證人・張三", blocks: [{ text: "這個題目太難了，", isError: false }, { text: "就算我絞盡腦汁也想不出來。", isError: false }, { text: "幸好經過一番奮鬥，", isError: false }, { text: "我們現在終於可以過著顛沛流離的幸福生活了！", isError: true }], prompt: "證詞中有一句成語把「悲慘」當成「幸福」來用！請點擊高亮該區塊：", hint: "找找看哪一個四字成語原本是形容「四處流浪、生活困苦」的？", threePartExp: { core: "「顛沛流離」形容生活艱難困苦，四處流浪而無定所，與「幸福生活」語意完全相反。", deep: "其他選項：「絞盡腦汁」（費盡心思）、「相濡以沫」（困境中互相救助）、「粉身碎骨」（不惜犧牲性命）皆運用正確。", trap: "「顛沛流離」字面看起來像水波流動，常被誤以為是悠閒自在，其實是極度困頓之意。" }, checkQuiz: { q: "若要形容奮鬥後過著安定快樂的日子，應該把「顛沛流離」改成哪個成語？", options: ["安居樂業", "風餐露宿", "流離失所"], ansIdx: 0 } },
+                { id: "W05-32", source: "P.65 精選試題 #04", concept: "一字多義「碎」字辨析", caseTitle: "案件 02：多義字搜查線", suspectName: "證人・李四", blocks: [{ text: "他打球不慎打破玻璃，", isError: false }, { text: "玻璃破碎一地，", isError: false }, { text: "連花瓶也摔得粉碎；", isError: false }, { text: "但我說話向來簡潔，絕不會嘴碎。", isError: true }], prompt: "「破碎、粉碎」都是物體破成小塊，哪一句的「碎」是指「說話囉嗦」？請點擊高亮：", hint: "看看最後一句「絕不會嘴碎」，這裡的「碎」跟玻璃破掉一樣嗎？", threePartExp: { core: "「破碎、粉碎、碎裂」的「碎」都是指完整物體破成細小塊狀；唯獨「嘴碎」的「碎」是指說話囉嗦、絮叨。", deep: "一字多義必須放進整個詞語脈絡中判斷引申義。", trap: "題目問「哪一個意思與其他三個不同」，要找出唯一指「言語瑣碎囉嗦」的那一項。" }, checkQuiz: { q: "下列哪一個詞語中的「碎」，意思與「嘴碎」相近（皆指瑣碎、囉嗦）？", options: ["閒言碎語", "粉身碎骨", "支離破碎"], ansIdx: 0 } },
+                { id: "W05-33", source: "P.65 精選試題 #05", concept: "一字多義「援」字辨析", caseTitle: "案件 03：文言動詞搜查線", suspectName: "證人・王五", blocks: [{ text: "他喜歡援助有困難的人，", isError: false }, { text: "救護隊也常出動救援，", isError: false }, { text: "這句話援引自古書上的文句，", isError: true }, { text: "提醒我們要隨時伸出援手。", isError: false }], prompt: "「援助、救援、援手」都是幫忙的意思，哪一句的「援」是「引用」的意思？請點擊高亮：", hint: "看看哪一句跟「古書上的文句」有關，不是在救人！", threePartExp: { core: "「援助、救援、伸出援手」的「援」都是「幫助、救助」之意；「援引」則是「引用（文章、典故作為根據）」。", deep: "「援」本義為拉、牽引，由「拉一把」引申為「救助」，由「牽引過來」引申為「引用」。", trap: "四個選項都用「援」字，不能只看字形，必須替換成「幫助」試試看是否通順。" }, checkQuiz: { q: "在「這句話援引自古書」中，把「援引」替換成下列哪一個詞語意思最通順？", options: ["引用", "救助", "攀爬"], ansIdx: 0 } },
+                { id: "W05-34", source: "P.66 精選試題 #08", concept: "同音錯別字「副／附」辨析", caseTitle: "案件 04：錯別字搜查線", suspectName: "證人・趙六", blocks: [{ text: "他擺出一附無所謂的樣子，", isError: true }, { text: "完全不在意隔壁裝潢噪音很大，", isError: false }, { text: "還說多吃蔬菜對身體有益。", isError: false }], prompt: "證詞中有一個量詞寫成了同音錯別字！請點擊高亮包含錯別字的區塊：", hint: "檢查第一句「一『附』無所謂的樣子」，形容神情態度應該用哪個字？", threePartExp: { core: "「一副無所謂的樣子」應寫作「副」（量詞，用於表情、態度或成套物品）；「附」是依附、附帶之意。", deep: "P.66 第 8 題同時考了「監視器（非堅視器）」、「噪音（非躁音）」、「有益（正確）」。", trap: "「一副眼鏡、一副笑臉、一副無所謂」全都是刀部的「副」，不要寫成耳朵旁的「附」。" }, checkQuiz: { q: "下列哪一個詞語應該使用刀部的「副」？", options: ["全「副」武裝", "「副」加價值", "「副」屬小學"], ansIdx: 0 } },
+                { id: "W05-35", source: "P.66 精選試題 #10", concept: "成語「雨後春筍」語境判讀", caseTitle: "案件 05：成語情境誤用案", suspectName: "證人・網紅經紀", blocks: [{ text: "隨著社群媒體的普及，", isError: false }, { text: "近幾年網紅和自媒體帳號數量暴增，", isError: false }, { text: "宛如翻箱倒櫃般紛紛冒出來。", isError: true }], prompt: "「翻箱倒櫃」是形容徹底翻找東西，用來形容「新事物大量湧現」完全用錯了！請點擊抓出：", hint: "最後一句把「數量暴增冒出來」寫成了「翻箱倒櫃」！", threePartExp: { core: "「翻箱倒櫃」形容徹底翻檢尋找物品；形容新事物在短時間內大量湧現，應使用「雨後春筍」。", deep: "春天下雨後竹筍長得又快又多，因此「雨後春筍」專用來比喻新生事物大量蓬勃出現。", trap: "「雨後春筍」只能用於抽象的新事物、新店面或新現象大量出現，不能用來形容下雨天去採竹筍。" }, checkQuiz: { q: "下列哪一個情境最適合使用成語「雨後春筍」？", options: ["捷運開通後，車站周邊的特色咖啡廳如「雨後春筍」般林立", "媽媽為了找存摺，在房間裡「雨後春筍」地找了半天", "這場暴雨下完，山坡上的泥土「雨後春筍」地滑落下來"], ansIdx: 0 } },
+                { id: "W05-36", source: "P.68 精選試題 #15", concept: "複句連接詞「既然／雖然」辨析", caseTitle: "案件 06：轉折連接詞漏洞", suspectName: "證人・二手店主", blocks: [{ text: "既然這是二手服飾，", isError: true }, { text: "價格卻一點也不便宜！", isError: false }, { text: "但不論考試壓力多大，他依然泰山崩於前而色不改。", isError: false }], prompt: "「二手服飾」通常便宜，後面卻說「價格也不便宜」，前後轉折，第一句連接詞用錯了！請點擊抓出：", hint: "第一句的「既然」表示因果推論，但後面有「卻」字表示轉折，應該改用哪個詞？", threePartExp: { core: "前後句意為轉折關係（二手卻不便宜），應把表因果前提的「既然」改為表讓步轉折的「雖然／儘管」。", deep: "其他正確用法：「只有……才……」（必要條件）、「不論……依然……」（無條件複句）。", trap: "看到後半句出現「卻、但是、依然」時，前半句連接詞必須搭配「雖然、儘管、縱使」。" }, checkQuiz: { q: "把「既然這是二手服飾，價格卻不便宜」中的「既然」改成下列何者最通順？", options: ["雖然", "因此", "只要"], ansIdx: 0 } },
+                { id: "W05-37", source: "P.68 精選試題 #17", concept: "選擇複句「寧可……也不……」", caseTitle: "案件 07：關聯詞搭配錯誤", suspectName: "證人・考場巡查", blocks: [{ text: "說話雖然基於善意，不過表達技巧很重要；", isError: false }, { text: "我們寧可做好萬全準備，", isError: false }, { text: "也不可心存僥倖。", isError: true }], prompt: "「寧可……也不可……」在語法上搭配不當！請點擊需要修正的後半段區塊：", hint: "「寧可」表示兩者之中選前者、捨棄後者，後面通常接「也不」而不是「也不可」！", threePartExp: { core: "「寧可……也不……」是選擇複句的固定搭配（如：寧可做好萬全準備，也不心存僥倖），寫成「也不可」會造成雙重否定語氣拗口。", deep: "其他正確關聯詞：「雖然……不過……」（轉折）、「與其……不如……」（取捨）、「即使……也不可……」（假設讓步）。", trap: "閱讀時常因口語習慣忽略「也不可」的語病，必須記住「寧可……也不……」才是標準搭配。" }, checkQuiz: { q: "下列哪一組關聯詞的搭配完全符合標準語法？", options: ["「寧可」玉碎，「也不」瓦全", "「寧可」玉碎，「也不可」瓦全", "「與其」玉碎，「也不」瓦全"], ansIdx: 0 } },
+                { id: "W05-38", source: "P.68 精選試題 #18", concept: "句意改寫與主旨判讀", caseTitle: "案件 08：文意扭曲抓破綻", suspectName: "證人・演講稿寫手", blocks: [{ text: "原句：逆境並不可怕，可怕的是禁不起挫敗，暴氣喪志，自陷於絕望之中，一蹶不振。", isError: false }, { text: "證人解讀：這句話的意思是，遭遇逆境本身，比自陷於絕望之中更可怕！", isError: true }], prompt: "證人把原句的意思完全講反了！請點擊高亮他解讀錯誤的區塊：", hint: "原句明明說「逆境並不可怕，可怕的是……」證人卻說成「遭遇逆境更可怕」！", threePartExp: { core: "原句強調「禁不起挫敗、自陷絕望（一蹶不振）」才是真正可怕的事，比單純遭遇逆境更可怕。", deep: "這是遞進兼對比句式，真正打敗人的不是外在困難，而是內心放棄希望。", trap: "「一蹶不振」讀 ㄧ ㄐㄩㄝˊ ㄅㄨˋ ㄓㄣˋ，指一跌倒就再也爬不起來，比喻遭受挫折後再也無法振作。" }, checkQuiz: { q: "成語「一蹶不振」中的「蹶」字，正確讀音為何？", options: ["ㄐㄩㄝˊ", "ㄐㄩㄝˇ", "ㄑㄩㄝˋ"], ansIdx: 0 } },
+                { id: "W05-39", source: "P.69 閱讀測驗〈老化海嘯襲臺〉", concept: "高齡社會人口比率數據計算", passageTitle: "📜 閱讀卷宗：〈老化海嘯襲臺〉（節錄自講義 P.69）", passage: "根據衛生署調查，100 年 5 月時，全臺 65 歲以上老年人口約 10.75%，6 年後老年人口比率將達 14%，進入「高齡社會」，8 年後則是「超高齡社會」，每 5 人就有 1 人是老人（即 20%）。臺灣從 7%（高齡化社會）上升至 14%，大約只花了 24 年。", caseTitle: "案件 09：超高齡社會人口推算", suspectName: "證人・戶政專員", blocks: [{ text: "根據聯合國定義，每 5 人就有 1 人是老人即達「超高齡社會」。", isError: false }, { text: "假設某縣市總人口為 100 萬人且已達超高齡社會，", isError: false }, { text: "該縣市老年人口數最可能只有 14 萬人。", isError: true }], prompt: "請對照上方卷宗「每 5 人就有 1 人是老人」的比例，點擊證詞中算錯人數的區塊：", hint: "100 萬人裡面「每 5 人有 1 人是老人」（100 萬 ÷ 5），應該是幾萬人？14 萬人只是「高齡社會（14%）」喔！", threePartExp: { core: "「每 5 人就有 1 人是老人」換算成百分比是 1÷5 = 20%。總人口 100 萬的 20% 即為「20 萬人」。", deep: "閱讀數據題必須精準區分三個門檻：7%（高齡化社會）、14%（高齡社會）、20%（超高齡社會）。", trap: "P.70 第 21 題最容易誤選 (C) 14 萬人，因為沒看清題目問的是「超高齡社會（20%）」而非「高齡社會（14%）」。" }, checkQuiz: { q: "依據卷宗資料，臺灣從 7% 上升至 14% 進入高齡社會，大約只花了多少年？", options: ["24 年", "85 年", "115 年"], ansIdx: 0 } },
+                { id: "W05-40", source: "P.69 閱讀測驗〈老化海嘯襲臺〉", concept: "城鄉老化原因與年輕縣市分析", passageTitle: "📜 閱讀卷宗：〈老化海嘯襲臺〉（節錄自講義 P.69）", passage: "嘉義、雲林、澎湖三縣 65 歲以上老年人口比率已超過 14%，幾乎都是鄉村地區，年輕人多外移到工作機會多、學校多的都市地區。至於臺灣最年輕縣市，依序為桃園縣、新北市、臺中市、新竹市及連江縣，老人比率都低於 10%。值得一提的是，新北市雖在年輕縣市之列，卻有平溪、雙溪及坪林三個超高齡區。", caseTitle: "案件 10：最年輕縣市地理分布", suspectName: "證人・地理分析師", blocks: [{ text: "鄉村地區因年輕人外移都市，老年比率較高；", isError: false }, { text: "而高齡縣大多集中在臺灣北部與離島地區，", isError: true }, { text: "新北市雖然整體年輕，內部卻仍有平溪等三個超高齡區。", isError: false }], prompt: "請對照上方卷宗，點擊證詞中把「高齡縣分布位置」講錯的區塊：", hint: "看看第一句點名的「嘉義、雲林、澎湖」主要集中在臺灣哪個區域？北部反而是「最年輕縣市」集中地喔！", threePartExp: { core: "文中指出嘉義、雲林（中南部鄉村）與澎湖高齡比率高，而桃園、新北、新竹等北部都市反而是「最年輕縣市」。", deep: "年輕人為了就業與就學機會向都會區集中，是造成鄉村人口快速老化的主因。", trap: "P.70 第 22 題正確推論為「增加在地就業機會，可減緩當地老化趨勢」。" }, checkQuiz: { q: "根據卷宗，下列哪一個縣市屬於「老人比率低於 10% 的年輕縣市」？", options: ["桃園縣與新竹市", "嘉義縣與雲林縣", "澎湖縣與苗栗縣"], ansIdx: 0 } },
+                { id: "W05-41", source: "P.70 閱讀測驗〈你的衣服也是污染源〉", concept: "合成纖維與天然纖維分解差異", passageTitle: "📜 閱讀卷宗：〈你的衣服也是污染源〉（節錄自講義 P.70）", passage: "全世界常用的紡織纖維中，有六成是合成纖維，像是尼龍、聚酯纖維等，價格低廉、具彈性又透氣，常用來做成運動服裝，達到排汗快乾效果。但洗衣時會掉落不少微纖維。天然纖維如羊毛、棉花皆可由環境分解，但微纖維多是以石油為原料，無法生物分解，直徑僅是人類毛髮的五分之一粗細，洗衣機無法濾留，汙水廠也僅能攔截六成，其他全數進入海洋！", caseTitle: "案件 11：微纖維物理特性真相", suspectName: "證人・服飾廠代表", blocks: [{ text: "尼龍與聚酯纖維價格低廉、排汗快乾，", isError: false }, { text: "洗衣掉落的微纖維直徑只有人類毛髮的五分之一，", isError: false }, { text: "汙水廠可以將這些微纖維百分之百全部攔截下來。", isError: true }], prompt: "請對照上方卷宗最後一句，點擊證人誇大「汙水廠攔截率」的謊言區塊：", hint: "看看卷宗最後一行：汙水廠其實只能攔截幾成？剩下的去哪裡了？", threePartExp: { core: "文中明確指出「汙水廠也僅能攔截六成，其他全數（四成）進入海洋」，並非百分之百攔截。", deep: "微纖維因為太過纖細（僅毛髮五分之一）且無法生物分解，才會穿透濾網進入海洋食物鏈。", trap: "閱讀科學說明文時，要特別留意「僅能、全數、皆可、無法」這類限定詞與數據比例。" }, checkQuiz: { q: "根據卷宗，全世界常用的紡織纖維中，大約有幾成是合成纖維？", options: ["六成", "四成", "五分之一"], ansIdx: 0 } },
+                { id: "W05-42", source: "P.70 閱讀測驗〈你的衣服也是污染源〉", concept: "海洋生態與人體健康推論", passageTitle: "📜 閱讀卷宗：〈你的衣服也是污染源〉（節錄自講義 P.70）", passage: "二○一八年，英國艾克賽特大學研究：大西洋、太平洋和地中海抽樣的一百零二隻海龜的腸道都發現塑膠纖維，沒有哪一片海域的海龜能倖免。不僅如此，美國環保組織也曾抽樣礦泉水，十九家品牌中僅有一家沒有塑膠微粒，其他品牌也驗出了微纖維。更可怕的是，微纖維容易吸附化學物質，若是帶毒素的微纖維在生物體內流竄，將嚴重威脅健康。", caseTitle: "案件 12：塑膠微粒擴散路徑推論", suspectName: "證人・環保研究員", blocks: [{ text: "研究發現各大洋海龜腸道與多數品牌礦泉水都含有微纖維，", isError: false }, { text: "由此可推論微纖維已透過水循環進入海洋生態與人類用水系統；", isError: false }, { text: "所幸十九家礦泉水品牌中，有十八家完全沒有驗出微纖維。", isError: true }], prompt: "證人把「19 家中僅 1 家沒有」講反成「18 家沒有」！請點擊高亮該錯誤敘述：", hint: "看清楚卷宗：「十九家品牌中『僅有一家』沒有塑膠微粒，其他品牌也驗出了微纖維」！", threePartExp: { core: "19 家品牌中「僅有 1 家」沒有驗出，代表高達「18 家」都驗出了塑膠微纖維，污染已普遍進入飲用水系統。", deep: "P.71 第 25 題結論：科學家在海龜與礦泉水都發現微纖維，證明它已透過家庭排水進入海洋生態體系及用水系統。", trap: "「僅有一家沒有」的雙重否定句型是閱讀測驗最愛設下的理解陷阱。" }, checkQuiz: { q: "根據卷宗，微纖維進入生物體內後，為什麼會對健康造成更可怕的威脅？", options: ["因為微纖維容易吸附化學物質與毒素", "因為微纖維會在體內發芽長大", "因為微纖維會讓海龜游得太快"], ansIdx: 0 } },
+                { id: "W05-43", source: "P.66 精選試題 #06", concept: "詞語語境精準選填", caseTitle: "案件 13：演唱會音控用語辨析", suspectName: "證人・音響工程師", blocks: [{ text: "歌手在演唱會戴上耳機，", isError: false }, { text: "是為了監視現場觀眾有沒有偷吃東西，", isError: true }, { text: "同時掌握實際演唱情況，避免走音或音樂不同步。", isError: false }], prompt: "歌手戴的專業耳機功能不是「監視觀眾」，請點擊用詞不當的區塊：", hint: "音響專業術語叫做「監聽」耳機，用來阻絕現場「噪音」並「避免」走音！", threePartExp: { core: "P.66 第 6 題：歌手戴上「監聽」耳機，可以阻絕現場的「噪音」，掌握實際演唱情況，「避免」走音或音樂不同步。", deep: "「監視」是用眼睛盯著看（如監視器）；「監聽」才是用耳朵聆聽聲音訊號。", trap: "題目選項常在「監視／監聽」、「樂音／噪音」之間製造誘答。" }, checkQuiz: { q: "歌手戴上監聽耳機，主要是為了阻絕現場的什麼聲音？", options: ["噪音", "樂音", "高音"], ansIdx: 0 } },
+                { id: "W05-44", source: "P.67 精選試題 #12", concept: "文化景觀詞語「梯田／遺址／愜意」", caseTitle: "案件 14：旅遊日記詞語誤用", suspectName: "證人・小遊客", blocks: [{ text: "過年回爺爺家時，", isError: false }, { text: "我喜歡跟著爺爺去史前梯田巡視茶葉，", isError: true }, { text: "再跟爸爸去附近的文化遺址參觀，過得十分愜意。", isError: false }], prompt: "「史前」通常搭配「遺址」，「茶葉」種在山坡「梯田」，證人把兩個詞配反了！請點擊抓出：", hint: "看看第二句「史前梯田巡視茶葉」，哪有史前時代的茶葉梯田啦！", threePartExp: { core: "P.67 第 12 題正確順序：去「梯田」巡視茶葉，到附近的史前「遺址」參觀，過得十分「愜意」（心情舒暢）。", deep: "山坡地開墾成階梯狀種植茶樹或水稻稱為「梯田」；古代人類活動留下的遺跡稱為「遺址」。", trap: "「愜意」讀作 ㄑㄧㄝˋ ㄧˋ，形容稱心如意、舒適愉快。" }, checkQuiz: { q: "詞語「愜意」的正確讀音與意思為何？", options: ["ㄑㄧㄝˋ ㄧˋ，心情舒暢滿足", "ㄒㄧㄚˊ ㄧˋ，心胸狹窄", "ㄑㄧㄝˋ ㄧˋ，偷偷摸摸"], ansIdx: 0 } },
+                { id: "W05-45", source: "P.68 精選試題 #16", concept: "諧音雙關廣告修辭辨析", caseTitle: "案件 15：廣告修辭搜查線", suspectName: "證人・廣告文案師", blocks: [{ text: "冷氣廣告寫「清涼一夏」是利用「夏」與「下」的諧音雙關；", isError: false }, { text: "KTV 寫「聲聲不息」、美容院寫「飛髮走絲」也都是諧音雙關；", isError: false }, { text: "汽車廣告寫「最大的小車」同樣也是諧音雙關！", isError: true }], prompt: "「最大的小車」沒有用到諧音字，而是「映襯法」！請點擊抓出判斷錯誤的區塊：", hint: "「生生不息→聲聲不息」、「飛簷走壁→飛髮走絲」、「有志一同→有戒有環」都有改同音字，唯獨哪一句沒有？", threePartExp: { core: "「最大的小車」將「最大」與「小車」兩個相反概念並列對比，運用的是「映襯法」，並未使用諧音字。", deep: "其他三項皆為諧音雙關：KTV「聲聲不息（生生）」、美容院「飛髮走絲（飛簷走壁）」、珠寶店「有戒有環（有借有還）」。", trap: "諧音雙關必須有「讀音相同或相近、字形不同」的雙重意義聯想。" }, checkQuiz: { q: "汽車廣告「最大的小車」將「最大」與「小車」並列對比，運用了哪一種修辭法？", options: ["映襯法", "諧音雙關", "誇飾法"], ansIdx: 0 } }
+            ],
+
+            // 【類型 4：飛花令詩廊 15 題】
+            poetryOrder: [
+                { id: "W05-46", source: "P.59 李白〈怨情〉", concept: "〈怨情〉前兩句詩序還原", prompt: "請依序點擊詞卡，還原李白〈怨情〉的前兩句詩文：", shuffledTokens: ["深坐蹙蛾眉。", "美人捲珠簾，"], correctTokens: ["美人捲珠簾，", "深坐蹙蛾眉。"], hint: "先寫動作「捲珠簾」，再寫神態「深坐蹙蛾眉」！", threePartExp: { core: "「美人捲珠簾，深坐蹙蛾眉。」描寫女子捲起珠簾向外張望後，久坐室內緊鎖雙眉。", deep: "五言絕句講究起承轉合，首句「起」點出人物與動作，次句「承」刻畫神情。", trap: "注意「蹙」讀作 ㄘㄨˋ，不要念成 ㄗㄨˊ。" }, checkQuiz: { q: "「深坐蹙蛾眉」中的「蹙」字，意思是什麼？", options: ["緊皺、收縮", "微笑、舒展", "畫眉、打扮"], ansIdx: 0 } },
+                { id: "W05-47", source: "P.59 李白〈怨情〉", concept: "〈怨情〉後兩句詩序還原", prompt: "請依序點擊詞卡，還原李白〈怨情〉的後兩句詩文：", shuffledTokens: ["不知心恨誰？", "但見淚痕濕，"], correctTokens: ["但見淚痕濕，", "不知心恨誰？"], hint: "先寫客觀看到的現象「但見淚痕濕」，最後才發出疑問「不知心恨誰？」", threePartExp: { core: "「但見淚痕濕，不知心恨誰？」只見臉頰上淚痕未乾，卻不知她心中究竟怨恨著誰。", deep: "以問句作結，讓讀者自己去體會那份難以言說的深沉幽怨。", trap: "末句是疑問語氣，結尾使用問號「？」。" }, checkQuiz: { q: "〈怨情〉的作者李白，在文學史上有什麼美稱？", options: ["詩仙", "詩聖", "詩佛"], ansIdx: 0 } },
+                { id: "W05-48", source: "P.60 轉化法定義", concept: "轉化法核心定義重組", prompt: "請依序點擊詞卡，重組講義 P.60 對「轉化法」的定義：", shuffledTokens: ["加以形容敘述的修辭法。", "化成另一種本質截然不同的事物，", "描述一件事物時，轉變它原來的性質，"], correctTokens: ["描述一件事物時，轉變它原來的性質，", "化成另一種本質截然不同的事物，", "加以形容敘述的修辭法。"], hint: "先說「描述一件事物時…」，接著「化成另一種…」，最後「加以形容敘述…」。", threePartExp: { core: "轉化法的核心在於「性質的轉變」——把甲事物當成乙事物來寫（如把物寫成人、把人寫成物、把抽象寫成具體）。", deep: "與譬喻法不同，轉化法不說「甲像乙」，而是直接讓甲做出乙才有的動作或性質。", trap: "記住轉化法三大分支：人性化、物性化、擬虛為實。" }, checkQuiz: { q: "下列哪一個句子使用的是「轉化法」而非「明喻法」？", options: ["春風溫柔地撫摸我的臉龐", "春風像媽媽的手一樣溫柔", "春風宛如一條綠色的絲帶"], ansIdx: 0 } },
+                { id: "W05-49", source: "P.61 轉化法挑戰 #07", concept: "李清照〈如夢令〉名句重組", prompt: "請依序點擊詞卡，還原宋代詞人李清照的經典名句（內含轉化法）：", shuffledTokens: ["應是綠肥紅瘦。", "試問捲簾人，卻道海棠依舊。", "知否？知否？", "昨夜雨疏風驟，濃睡不消殘酒。"], correctTokens: ["昨夜雨疏風驟，濃睡不消殘酒。", "試問捲簾人，卻道海棠依舊。", "知否？知否？", "應是綠肥紅瘦。"], hint: "先寫昨晚風雨「昨夜雨疏風驟…」，再問侍女「試問捲簾人…」，最後連問「知否？知否？」點出「綠肥紅瘦」！", threePartExp: { core: "「綠肥紅瘦」把綠葉寫得「肥」（茂盛），把紅花寫得「瘦」（凋零），既含借代（綠代葉、紅代花），又將植物「肥瘦」擬人化（轉化法）。", deep: "李清照清晨醒來擔心海棠花被夜雨打落，展現惜花傷春的細膩情感。", trap: "「雨疏風驟」指雨點稀疏但風勢猛烈。" }, checkQuiz: { q: "詞句「應是綠肥紅瘦」中的「綠」與「紅」，分別借代什麼？", options: ["綠葉與紅花", "青山與夕陽", "翡翠與瑪瑙"], ansIdx: 0 } },
+                { id: "W05-50", source: "P.62 轉化法挑戰 #16", concept: "白居易〈長恨歌〉名句重組", prompt: "請依序點擊詞卡，還原白居易〈長恨歌〉中運用「物性化」的名句：", shuffledTokens: ["在地願為連理枝。", "在天願作比翼鳥，"], correctTokens: ["在天願作比翼鳥，", "在地願為連理枝。"], hint: "先寫天空的「比翼鳥」，再寫地上的「連理枝」！", threePartExp: { core: "「在天願作比翼鳥，在地願為連理枝。」將人（唐玄宗與楊貴妃）化為比翼鳥與連理枝，屬於「人→物」的物性化。", deep: "比翼鳥需雌雄並翼才能飛翔，連理枝則是兩棵樹的枝幹連生在一起，象徵生死相依的深情。", trap: "「願作、願為」表示直接化身為該物體，屬於轉化法之物性化。" }, checkQuiz: { q: "「在天願作比翼鳥，在地願為連理枝」把人轉化為鳥與樹枝，屬於哪一種轉化法？", options: ["物性化（擬物）", "人性化（擬人）", "擬虛為實"], ansIdx: 0 } },
+                { id: "W05-51", source: "P.62 轉化法挑戰 #20", concept: "歐陽脩〈蝶戀花〉名句重組", prompt: "請依序點擊詞卡，還原歐陽脩〈蝶戀花〉中的名句：", shuffledTokens: ["亂紅飛過秋千去。", "淚眼問花花不語，"], correctTokens: ["淚眼問花花不語，", "亂紅飛過秋千去。"], hint: "先對著花流淚發問「淚眼問花花不語」，接著花瓣無情飛過「亂紅飛過秋千去」。", threePartExp: { core: "「問花花不語」把花朵當作可以對話卻保持沉默的人，屬於「人性化（擬人）」；「亂紅」借代紛飛的落花。", deep: "人有情而花無語，落花隨風飛過鞦韆，更反襯出人的孤寂與無奈。", trap: "「秋千」在古詩詞中常作「鞦韆」的本字。" }, checkQuiz: { q: "「淚眼問花花不語」主要將哪一個事物擬人化了？", options: ["花朵", "淚眼", "秋千"], ansIdx: 0 } },
+                { id: "W05-52", source: "P.62 轉化法挑戰 #18", concept: "擬虛為實佳句重組", prompt: "請依序點擊詞卡，重組講義 P.62 第 18 題運用「擬虛為實」的句子：", shuffledTokens: ["狂妄的撒鹽。", "別讓昨天", "在你傷口"], correctTokens: ["別讓昨天", "在你傷口", "狂妄的撒鹽。"], hint: "主詞是時間「別讓昨天」，地點「在你傷口」，動作「狂妄的撒鹽」！", threePartExp: { core: "把抽象的時間「昨天（過去的痛苦回憶）」寫成會「在傷口撒鹽」的實體行為，屬於擬虛為實。", deep: "勸勉人們不要沉溺於過去的失敗或傷痛，免得讓自己二度受傷。", trap: "「昨天」是抽象時間概念，一旦做出「撒鹽」的具體動作，就是擬虛為實。" }, checkQuiz: { q: "「別讓昨天在你傷口狂妄的撒鹽」中的「昨天」，在句中比喻什麼？", options: ["過去失敗或痛苦的回憶", "昨天的天氣預報", "昨天買的一包食鹽"], ansIdx: 0 } },
+                { id: "W05-53", source: "P.62 轉化法挑戰 #24", concept: "名家散文轉化句重組", prompt: "請依序點擊詞卡，重組講義 P.62 第 24 題的佳句：", shuffledTokens: ["走出一部稀世珍貴的石刻史書。", "古人從遙遠的陰暗中走出，"], correctTokens: ["古人從遙遠的陰暗中走出，", "走出一部稀世珍貴的石刻史書。"], hint: "先說「古人從遙遠的陰暗中走出，」，接著重複「走出」接「一部稀世珍貴的石刻史書。」", threePartExp: { core: "把無形的歷史年代寫成「遙遠的陰暗」，並把古人的奮鬥足跡轉化為具體可讀的「石刻史書」，兼具頂真與轉化技巧。", deep: "「走出……，走出……」首尾相接，強化了歷史沉澱後的莊嚴與珍貴感。", trap: "「稀世珍貴」指世間少有、極為寶貴。" }, checkQuiz: { q: "句中「古人從遙遠的陰暗中走出，走出一部石刻史書」，前句尾與後句首同用「走出」，還兼用了哪種修辭？", options: ["頂真法", "設問法", "誇飾法"], ansIdx: 0 } },
+                { id: "W05-54", source: "P.62 轉化法挑戰 #25", concept: "轉化法佳句重組", prompt: "請依序點擊詞卡，重組講義 P.62 第 25 題的句子：", shuffledTokens: ["抛棄了我。", "唯一能在黑暗中撫養我長大的夢", "我失眠，"], correctTokens: ["我失眠，", "唯一能在黑暗中撫養我長大的夢", "抛棄了我。"], hint: "開頭先交代原因「我失眠，」，接著主詞「唯一能在黑暗中撫養我長大的夢」，最後動詞「拋棄了我。」", threePartExp: { core: "把抽象的「夢」寫成能「撫養我長大」又能「拋棄我」的母親或人，將無形的夢境具象化並賦予人的行為。", deep: "用「夢拋棄了我」詩意地表達「失眠睡不著」的孤單感受。", trap: "主體是抽象的「夢」，屬於擬虛為實（具象化）。" }, checkQuiz: { q: "作者說「夢拋棄了我」，其實是在描述哪一種生活現象？", options: ["整夜失眠睡不著覺", "在黑暗中迷路了", "不喜歡作白日夢"], ansIdx: 0 } },
+                { id: "W05-55", source: "P.60 轉化法例句", concept: "擬虛為實經典例句重組", prompt: "請依序點擊詞卡，還原講義 P.60 擬虛為實的經典例句：", shuffledTokens: ["晚年下酒。", "把回憶風乾，"], correctTokens: ["把回憶風乾，", "晚年下酒。"], hint: "先做動作「把回憶風乾，」，再說用途「晚年下酒。」", threePartExp: { core: "「回憶」是無形的往事，作者卻把它當成臘肉或果乾一樣「風乾」，留到年老時當作「下酒菜」慢慢品嘗。", deep: "極具畫面感地表現出年老時細細回味年輕往事的溫馨與滄桑。", trap: "「回憶」是抽象名詞，化為可風乾食用的實物，為擬虛為實代表作。" }, checkQuiz: { q: "「把回憶風乾，晚年下酒」把抽象的回憶轉化為哪一種具體物品？", options: ["可以風乾保存的下酒食物", "一瓶陳年老酒", "一本泛黃的相簿"], ansIdx: 0 } },
+                { id: "W05-56", source: "P.66 精選試題 #07", concept: "人性化佳句重組", prompt: "請依序點擊詞卡，重組講義 P.66 第 7 題運用的「人性化」佳句：", shuffledTokens: ["眼淚滾蛋。", "所以我趕緊叫那顆愚蠢的", "我不喜歡別人看到我哭，"], correctTokens: ["我不喜歡別人看到我哭，", "所以我趕緊叫那顆愚蠢的", "眼淚滾蛋。"], hint: "先說原因「我不喜歡別人看到我哭，」，接著「所以我趕緊叫那顆愚蠢的」，最後「眼淚滾蛋。」", threePartExp: { core: "把「眼淚」當作聽得懂命令、還會「滾蛋」的調皮小孩，賦予眼淚人的性格與聽覺，與題幹「陽光在枝葉間追逐遊戲」同為擬人法。", deep: "用俏皮的口吻掩飾想哭的脆弱，充滿童趣與生命力。", trap: "「我的天空星星都亮了」是誇飾兼借喻，不含擬人動作。" }, checkQuiz: { q: "句中把眼淚稱為「那顆愚蠢的眼淚」並叫它滾蛋，這屬於哪種修辭？", options: ["轉化法（人性化／擬人）", "譬喻法（明喻）", "排比法"], ansIdx: 0 } },
+                { id: "W05-57", source: "P.68 精選試題 #19", concept: "植物擬人化句子重組", prompt: "請依序點擊詞卡，重組講義 P.68 第 19 題運用的「擬人法」句子：", shuffledTokens: ["海裡的各種生物。", "大海伸出雙手擁抱著"], correctTokens: ["大海伸出雙手擁抱著", "海裡的各種生物。"], hint: "先寫主詞與動作「大海伸出雙手擁抱著」，再接受詞「海裡的各種生物。」", threePartExp: { core: "「伸出雙手擁抱」是人類表達關愛的肢體動作，賦予「大海」雙手與情感，與題幹「枝葉搖頭晃腦向我鞠躬問好」同為擬人法。", deep: "其他選項（松鼠穿梭、大鳳蝶飛來飛去）都是動物原本的自然動作，不屬於擬人法。", trap: "動物做動物本來就會做的事（如蝴蝶採蜜）不是擬人；無生命物體或動植物做「人的動作」才是擬人！" }, checkQuiz: { q: "下列哪一個句子「不屬於」擬人法？", options: ["大鳳蝶在花叢間飛來飛去，吸取花蜜", "枝葉搖頭晃腦的向我鞠躬問好", "大海伸出雙手擁抱著海裡的生物"], ansIdx: 0 } },
+                { id: "W05-58", source: "P.67 精選試題 #14", concept: "狀聲詞和諧畫面句重組", prompt: "請依序點擊詞卡，還原講義 P.67 第 14 題填入正確狀聲詞後的句子：", shuffledTokens: ["形成一幅和諧的畫面。", "水澤中鳥兒啾啾叫著，", "蘆葦窸窣的響著，烏鴉啞啞的叫著，", "山林中，風瑟瑟吹來，"], correctTokens: ["山林中，風瑟瑟吹來，", "蘆葦窸窣的響著，烏鴉啞啞的叫著，", "水澤中鳥兒啾啾叫著，", "形成一幅和諧的畫面。"], hint: "從大環境「山林中，風瑟瑟吹來，」開始，接著「蘆葦窸窣…」，再到「水澤中鳥兒…」，最後總結「形成一幅和諧的畫面。」", threePartExp: { core: "風聲用「瑟瑟」、蘆葦摩擦聲用「窸窣（ㄒㄧ ㄙㄨˋ）」、烏鴉叫聲用「啞啞（ㄧㄚ ㄧㄚ）」、小鳥叫聲用「啾啾」。", deep: "透過精準的聽覺狀聲詞摹寫，營造出清幽寧靜的山林水澤氛圍。", trap: "「淅瀝」是雨聲；「轟隆」是雷聲；「霍霍」是磨刀聲；「淙淙」是流水聲，不可混用。" }, checkQuiz: { q: "狀聲詞「淙淙」與「淅瀝」分別用來形容哪兩種自然聲音？", options: ["流水聲與下雨聲", "風吹聲與烏鴉叫聲", "打雷聲與磨刀聲"], ansIdx: 0 } },
+                { id: "W05-59", source: "P.61 轉化法挑戰 #13", concept: "動物擬人化句子重組", prompt: "請依序點擊詞卡，重組講義 P.61 第 13 題的擬人佳句：", shuffledTokens: ["告別了田野回家了。", "羊隊和牛群"], correctTokens: ["羊隊和牛群", "告別了田野回家了。"], hint: "主詞「羊隊和牛群」在前，人的社交動作「告別了田野回家了」在後！", threePartExp: { core: "「告別」是人類禮貌道別的社交語言行為，賦予羊隊與牛群「告別田野」的動作，屬於人性化。", deep: "勾勒出黃昏時分牧群歸家的溫馨田園景象。", trap: "「回家」雖是動物習性，但「告別田野」則是典型的人類情感表達。" }, checkQuiz: { q: "「羊隊和牛群告別了田野回家了」屬於轉化法中的哪一類？", options: ["人性化（擬人）", "物性化（擬物）", "擬虛為實"], ansIdx: 0 } },
+                { id: "W05-60", source: "P.62 轉化法挑戰 #23", concept: "童話擬人句重組", prompt: "請依序點擊詞卡，重組講義 P.62 第 23 題的童話風擬人句：", shuffledTokens: ["打著一盞迎迓的風燈。", "小小的山精水靈"], correctTokens: ["小小的山精水靈", "打著一盞迎迓的風燈。"], hint: "主詞「小小的山精水靈」在前，動作「打著一盞迎迓的風燈」在後！", threePartExp: { core: "賦予山林精靈「打著風燈迎接賓客」的人類動作，充滿童話般的親切感，屬於人性化。", deep: "「迎迓（ㄧㄥˊ ㄧㄚˋ）」是迎接的意思，常出現於古文或典雅散文中。", trap: "注意「迓」讀作 ㄧㄚˋ（迎迓），不是 ㄧㄚˊ。" }, checkQuiz: { q: "詞語「迎迓」的正確讀音與意思為何？", options: ["ㄧㄥˊ ㄧㄚˋ，迎接", "ㄧㄥˊ ㄧㄚˊ，驚訝", "ㄧㄥˊ ㄒㄧㄚˋ，嚇唬"], ansIdx: 0 } }
+            ],
+
+            // 【類型 5：字義天平 15 題】
+            wordScale: [
+                { id: "W05-61", source: "P.65 精選試題 #01", concept: "同音字形「ㄓˋ／ㄑㄩㄝˋ／ㄅㄧˋ／ㄔㄨㄛˋ」", prompt: "請將「注音寫成國字後兩字相同」的歸入左盤 🅰️，「國字不同」的歸入右盤 🅱️：", leftLabel: "🅰️ 兩字國字完全相同", rightLabel: "🅱️ 兩字國字不同", items: [{ text: "「ㄑㄩㄝˋ」血 ／「ㄑㄩㄝˋ」若（皆為『卻』）", side: "A" }, { text: "墨「ㄓˋ」／「ㄓˋ」持（汁／支）", side: "B" }, { text: "泡「ㄇㄛˋ」／飛「ㄇㄛˋ」傳染（沫／唾沫之『沫』→實為泡沫/飛沫同字！）", side: "A" }, { text: "「ㄔㄨㄛˋ」泣 ／「ㄔㄨㄛˋ」學（啜／輟）", side: "B" }], hint: "「卻血、卻若」都是「卻」；「泡沫、飛沫」都是「沫」；而「墨汁／支持」、「啜泣／輟學」字形不同！", threePartExp: { core: "「卻（ㄑㄩㄝˋ）」用於退卻、卻步；「泡沫」與「飛沫」皆為三點水的「沫（ㄇㄛˋ）」。", deep: "「啜泣（ㄔㄨㄛˋ）」是口字旁（抽噎哭泣）；「輟學（ㄔㄨㄛˋ）」是車字旁（中途停止學業）。", trap: "P.65 第 1 題「墨汁／支持」讀音不同（ㄓ／ㄓ），國字也完全不同。" }, checkQuiz: { q: "下列哪一組詞語的「ㄔㄨㄛˋ」字，應該使用車字旁的「輟」？", options: ["半途而「輟」", "「輟」飲咖啡", "「輟」泣不止"], ansIdx: 0 } },
+                { id: "W05-62", source: "P.67 精選試題 #11", concept: "同音字形「ㄋㄧㄡˇ／ㄌㄧㄣˊ／ㄐㄧㄢˋ／ㄏㄨˋ」", prompt: "請將「國字完全相同」的歸入左盤 🅰️，「國字不同」的歸入右盤 🅱️：", leftLabel: "🅰️ 兩字國字相同", rightLabel: "🅱️ 兩字國字不同", items: [{ text: "「ㄋㄧㄡˇ」轉 ／「ㄋㄧㄡˇ」示（扭／告示）", side: "B" }, { text: "「ㄌㄧㄣˊ」比櫛次 ／「ㄌㄧㄣˊ」婚（鱗／臨）", side: "B" }, { text: "「ㄏㄨˋ」眷 ／忽「ㄏㄨˋ」（戶／忽然）", side: "B" }, { text: "「ㄐㄧㄢˋ」步如飛 ／「ㄐㄧㄢˋ」康（健／健）", side: "A" }], hint: "「健步如飛」與「健康」都用「健」字；「鱗比櫛次」的「鱗」是魚部，與「臨婚」不同！", threePartExp: { core: "「鱗比櫛次」形容房屋或船隻像魚鱗和梳齒般緊密排列，用魚部的「鱗」；「臨婚」指接近婚期，用「臨」。", deep: "「健」有強壯、敏捷之意，同時用於「健康」與「健步如飛」。", trap: "P.67 第 11 題「賤／硬」聲調不同（ㄐㄧㄢˋ／ㄧㄥˋ），容易看走眼。" }, checkQuiz: { q: "成語「鱗比櫛次」中的「櫛」字，正確讀音為何？", options: ["ㄓˋ", "ㄐㄧㄝˊ", "ㄐㄧㄝˋ"], ansIdx: 0 } },
+                { id: "W05-63", source: "P.65 精選試題 #03", concept: "同字根不同聲調「稠／綢／惆／啁」", prompt: "請將「讀音相同（皆讀 ㄔㄡˊ）」的歸入左盤 🅰️，「讀音不同」的歸入右盤 🅱️：", leftLabel: "🅰️ 讀音皆為 ㄔㄡˊ", rightLabel: "🅱️ 讀音非 ㄔㄡˊ", items: [{ text: "黏「稠」（ㄔㄡˊ）", side: "A" }, { text: "絲「綢」（ㄔㄡˊ）", side: "A" }, { text: "「惆」悵（ㄔㄡˊ）", side: "A" }, { text: "「啁」啾（ㄓㄡ ㄐㄧㄡ）", side: "B" }], hint: "前面三個「稠、綢、惆」都念 ㄔㄡˊ，只有鳥叫聲「啁啾」的「啁」念 ㄓㄡ！", threePartExp: { core: "「黏稠、絲綢、惆悵」的聲母都是 ㄔ（ㄔㄡˊ）；「啁啾（ㄓㄡ ㄐㄧㄡ）」形容鳥叫聲，讀 ㄓㄡ。", deep: "這是經典的「有邊讀邊」陷阱題，口字旁的「啁」不讀 ㄔㄡˊ。", trap: "「惆悵」讀 ㄔㄡˊ ㄔㄤˋ，形容傷感失意，別把「悵」念成 ㄓㄤˋ。" }, checkQuiz: { q: "形容小鳥鳴叫聲的「啁啾」，正確讀音為何？", options: ["ㄓㄡ ㄐㄧㄡ", "ㄔㄡˊ ㄐㄧㄡ", "ㄓㄡ ㄑㄧㄡ"], ansIdx: 0 } },
+                { id: "W05-64", source: "P.66 精選試題 #09", concept: "部首辨識：與「奪」同部首（大部）", prompt: "「奪」字查字典屬於「大」部！請將「同屬『大』部」的字歸入左盤 🅰️，「非『大』部」的歸入右盤 🅱️：", leftLabel: "🅰️ 同屬「大」部", rightLabel: "🅱️ 非「大」部", items: [{ text: "「天」（大部）", side: "A" }, { text: "「奇」（大部）", side: "A" }, { text: "「守」（宀部）", side: "B" }, { text: "「隻」（隹部）", side: "B" }], hint: "看看哪兩個字的字形裡藏著「大」字（天、奇）？「守」是寶蓋頭，「隻」是隹部！", threePartExp: { core: "「奪」由「大、隹、寸」組成，部首為「大」部；「天、奇、太、央」皆同屬「大」部。", deep: "「隻」上面是「隹（ㄓㄨㄟ，短尾鳥）」，下面是「又（手）」，部首為「隹」部。", trap: "「奪」字很容易讓人誤以為是「寸」部或「隹」部，其實是最上面的「大」部！" }, checkQuiz: { q: "下列哪一個字的部首與「奪」字相同（皆為大部）？", options: ["奇", "隻", "寸"], ansIdx: 0 } },
+                { id: "W05-65", source: "P.67 精選試題 #13", concept: "詞語關係：反義詞 vs 近義詞", prompt: "請將「反義詞（意思相反）」歸入左盤 🅰️，「近義詞（意思相近）」歸入右盤 🅱️：", leftLabel: "🅰️ 反義詞（意思相反）", rightLabel: "🅱️ 近義詞（意思相近）", items: [{ text: "嬌豔 ／ 醜拙", side: "A" }, { text: "頑皮 ／ 乖巧", side: "A" }, { text: "起勁 ／ 洩氣", side: "A" }, { text: "摸索 ／ 探索", side: "B" }], hint: "前三組（美對醜、皮對乖、有勁對洩氣）全都是相反詞，只有「摸索／探索」都是尋求探查的意思！", threePartExp: { core: "「摸索」與「探索」都有試探、尋求解決之道的相近含義，為近義詞；其餘三組皆為反義詞。", deep: "私中常考「下列詞語關係何者與其他三者不同」，先判斷是近義還是反義就能秒殺。", trap: "「起勁」指興致高昂，其反義詞為「洩氣」或「掃興」。" }, checkQuiz: { q: "下列哪一組詞語的關係與「摸索／探索」相同（皆為近義詞）？", options: ["崎嶇 ／ 坎坷", "崎嶇 ／ 平坦", "慷慨 ／ 吝嗇"], ansIdx: 0 } },
+                { id: "W05-66", source: "P.60 轉化法分類總檢", concept: "轉化法分類：人性化 vs 物性化", prompt: "請將「人性化（物→人）」歸入左盤 🅰️，「物性化（人→物）」歸入右盤 🅱️：", leftLabel: "🅰️ 人性化（物→人）", rightLabel: "🅱️ 物性化（人→物）", items: [{ text: "幾點流螢婆婆在我們周圍歌唱", side: "A" }, { text: "長頸鹿家族正在吃早餐", side: "A" }, { text: "父母倆的感情已結成了冰塊（甲物→乙物）", side: "B" }, { text: "爺爺的生命亮起紅燈（人→物）", side: "B" }], hint: "螢火蟲唱歌、長頸鹿家族吃早餐是把動物當人寫（左盤）；結成冰塊、生命亮紅燈是把感情或生命當物寫（右盤）！", threePartExp: { core: "這四句全都是講義 P.60 表格中的標準例句！分清楚「賦予人的行為（人性化）」與「化為無生命物體（物性化）」即可。", deep: "「長頸鹿家族」賦予動物人類家庭稱謂與用餐禮儀，屬於人性化。", trap: "「爺爺的生命亮起紅燈」把生命比作交通號誌紅燈，屬於物性化。" }, checkQuiz: { q: "「父母倆的感情，已經結成了冰塊」屬於轉化法中的哪一種？", options: ["物性化", "人性化", "設問法"], ansIdx: 0 } },
+                { id: "W05-67", source: "P.58 字音字形第五回", concept: "詞語屬性：正向褒義 vs 負向貶義", prompt: "請將「褒義／正向詞語」歸入左盤 🅰️，「貶義／負向詞語」歸入右盤 🅱️：", leftLabel: "🅰️ 褒義／正向詞語", rightLabel: "🅱️ 貶義／負向詞語", items: [{ text: "毫不遜色（不比別人差）", side: "A" }, { text: "守秩序（遵守規矩）", side: "A" }, { text: "敷衍（不負責任、隨便應付）", side: "B" }, { text: "大聲嚷嚷（喧嘩吵鬧）", side: "B" }], hint: "「毫不遜色、守秩序」是稱讚人的好表現（左盤）；「敷衍、大聲嚷嚷」是不好的行為（右盤）！", threePartExp: { core: "分辨詞語的感情色彩（褒義、貶義、中性），是解答成語填空與語病修改的核心基本功。", deep: "「豪放不羈」在形容李白等文人時多為褒義，指灑脫不受世俗拘束。", trap: "「敷衍塞責」是指做事馬虎不負責任，絕對不能用來稱讚同學認真。" }, checkQuiz: { q: "下列哪一個詞語最適合用來稱讚同學在比賽中表現優異、不輸給對手？", options: ["毫不遜色", "敷衍了事", "大費周章"], ansIdx: 0 } },
+                { id: "W05-68", source: "P.68 精選試題 #15-17", concept: "複句關係：條件複句 vs 轉折複句", prompt: "請將「條件複句」歸入左盤 🅰️，「轉折複句」歸入右盤 🅱️：", leftLabel: "🅰️ 條件複句", rightLabel: "🅱️ 轉折複句", items: [{ text: "「只有」拿出證據，「才能」洗刷冤屈", side: "A" }, { text: "「不論」壓力多大，他「依然」泰山崩於前而色不改", side: "A" }, { text: "「雖然」基於善意，「不過」表達技巧很重要", side: "B" }, { text: "「儘管」這是二手服飾，價格「卻」不便宜", side: "B" }], hint: "「只有…才…」是必要條件、「不論…依然…」是無條件（左盤）；「雖然…不過…」、「儘管…卻…」語氣轉彎了（右盤）！", threePartExp: { core: "條件複句強調前後句的條件與結果關係；轉折複句則是後半句推翻或限制了前半句的預期。", deep: "熟記各類複句關聯詞，寫作文時句型也會更有邏輯層次。", trap: "「既然……就……」是因果推論複句，不是轉折複句。" }, checkQuiz: { q: "「只有拿出證據，才能洗刷冤屈」中的「只有……才……」屬於哪一種複句關係？", options: ["必要條件複句", "轉折複句", "並列複句"], ansIdx: 0 } },
+                { id: "W05-69", source: "P.62 轉化法挑戰 #22", concept: "轉化法再練：擬虛為實 vs 人性化", prompt: "請將「擬虛為實（抽象具象化）」歸入左盤 🅰️，「人性化（具體物擬人）」歸入右盤 🅱️：", leftLabel: "🅰️ 擬虛為實", rightLabel: "🅱️ 人性化（擬人）", items: [{ text: "我全身的關節都受到病魔的「轄制」（疾病具體化）", side: "A" }, { text: "全體同學沐浴在老師的愛心裡（愛心化為水）", side: "A" }, { text: "電風扇在夏天辛苦地搖頭吹風（風扇擬人）", side: "B" }, { text: "黑板擦勤勞地把黑板上的字擦乾淨（黑板擦擬人）", side: "B" }], hint: "病魔轄制、沐浴在愛心裡（左盤）；電風扇搖頭、黑板擦勤勞（右盤，來自 P.63-64 擬人法練習題！）", threePartExp: { core: "結合講義 P.62 第 22 題「病魔的轄制」與 P.63-64「電風扇、黑板擦」擬人練習，強化兩種轉化的對比辨識。", deep: "「轄制（ㄒㄧㄚˊ ㄓˋ）」是管束、控制的意思，把無形的病痛寫成管束身體的統治者。", trap: "「轄」讀作 ㄒㄧㄚˊ，不要誤讀成 ㄏㄞˋ。" }, checkQuiz: { q: "「我全身的關節都受到病魔的『轄制』」中的「轄制」意思是？", options: ["管束、控制", "治療、痊癒", "保護、照顧"], ansIdx: 0 } },
+                { id: "W05-70", source: "P.69-70 閱讀雙篇總整理", concept: "兩篇閱讀卷宗重點歸類", prompt: "請將屬於〈老化海嘯襲臺〉的重點歸入左盤 🅰️，屬於〈你的衣服也是污染源〉的歸入右盤 🅱️：", leftLabel: "🅰️ 老化海嘯襲臺", rightLabel: "🅱️ 衣服也是污染源", items: [{ text: "每 5 人就有 1 人是老人（20% 超高齡社會）", side: "A" }, { text: "平溪、雙溪、坪林屬於超高齡區", side: "A" }, { text: "合成纖維直徑僅毛髮五分之一且無法分解", side: "B" }, { text: "大西洋、太平洋抽樣海龜腸道皆驗出塑膠纖維", side: "B" }], hint: "超高齡社會、平溪雙溪坪林屬於人口老化報導（左盤）；合成纖維、海龜腸道屬於環保污染報導（右盤）！", threePartExp: { core: "透過雙篇重點歸納，快速鞏固本週兩篇長文閱讀的核心數據與科學事實。", deep: "私中閱讀題組常同時測驗社會議題（高齡化）與自然科普（微塑膠污染）的跨領域理解能力。", trap: "注意：天然纖維（羊毛、棉花）可分解，石油提煉的合成纖維才無法分解。" }, checkQuiz: { q: "下列哪一種紡織原料可以由自然環境生物分解，不會形成塑膠微纖維？", options: ["羊毛與棉花", "尼龍", "聚酯纖維"], ansIdx: 0 } },
+                { id: "W05-71", source: "P.58 字音字形 #12/#16/#18/#19", concept: "字音字形：正確寫法 vs 常見錯字", prompt: "請將「用字完全正確」的詞語歸入左盤 🅰️，「含有錯別字」的歸入右盤 🅱️：", leftLabel: "🅰️ 用字完全正確", rightLabel: "🅱️ 含有錯別字", items: [{ text: "一葉「帆」船（巾部）", side: "A" }, { text: "色彩「繽」紛（糸部）", side: "A" }, { text: "守「秩」序（誤寫為『佚』序）", side: "B" }, { text: "學校「制」服（誤寫為『製』服）", side: "B" }], hint: "「帆船、色彩繽紛」完全正確（左盤）；「守秩序」是禾字旁、「學校制服」沒有衣字底（右盤）！", threePartExp: { core: "「秩序」的「秩」是禾部（讀 ㄓˋ），「佚」是人部（讀 ㄧˋ，散失）；「制服」指規定樣式的服裝，用「制」（「製」是製造）。", deep: "「色彩繽紛」的「繽」讀 ㄅㄧㄣ，形容色彩繁多而絢麗。", trap: "「制服」與「製造」最常在改錯字題中互換出現，務必區分「規定」用制、「製作」用製。" }, checkQuiz: { q: "下列哪一個詞語應該使用衣字底的「製」？", options: ["「製」造玩具", "學員「製」服", "因地「製」宜"], ansIdx: 0 } },
+                { id: "W05-72", source: "P.61 轉化法挑戰 #10/#12/#14", concept: "轉化法：擬虛為實 vs 人性化", prompt: "請將「擬虛為實（抽象具象化）」歸入左盤 🅰️，「人性化（具體物擬人）」歸入右盤 🅱️：", leftLabel: "🅰️ 擬虛為實", rightLabel: "🅱️ 人性化（擬人）", items: [{ text: "內心裡寸草不生的人（抽象心靈比作荒地）", side: "A" }, { text: "她們總是披著一身淡淡的夜色便開始工作（夜色化為衣物）", side: "A" }, { text: "終於把那個空塑膠袋給捉了回來（塑膠袋擬作逃犯）", side: "B" }, { text: "雨滴在窗玻璃上跳著輕快的踢踏舞（雨滴擬人）", side: "B" }], hint: "心靈寸草不生、披著夜色（左盤）；把塑膠袋「捉」回來、雨滴跳舞（右盤）！", threePartExp: { core: "「披著夜色」把無形的夜晚光影轉化為可以披在身上的衣物；「捉塑膠袋」則是把被風吹跑的塑膠袋擬人化為逃跑的對象。", deep: "出自講義 P.61 第 10、12、14 題，全部都是高頻考點。", trap: "「內心裡寸草不生」形容內心冷漠缺乏生機與熱情。" }, checkQuiz: { q: "「她們總是披著一身淡淡的夜色便開始工作」主要表現出工作者的什麼特質？", options: ["天還沒亮就出門工作，非常勤勞辛苦", "喜歡在晚上舉辦化裝舞會", "衣服的顏色跟夜空一模一樣"], ansIdx: 0 } },
+                { id: "W05-73", source: "P.59 古詩詞與文學常識", concept: "李白生平與詩風分類", prompt: "請將符合「李白」的特徵歸入左盤 🅰️，「不符合李白」的歸入右盤 🅱️：", leftLabel: "🅰️ 符合詩仙李白", rightLabel: "🅱️ 不符合李白", items: [{ text: "號青蓮居士，盛唐浪漫主義詩人代表", side: "A" }, { text: "作品〈怨情〉、〈靜夜思〉、〈早發白帝城〉", side: "A" }, { text: "號少陵野老，詩風沉鬱頓挫、反映戰亂民生", side: "B" }, { text: "宋代豪放派詞人，著有〈念奴嬌・赤壁懷古〉", side: "B" }], hint: "青蓮居士、〈怨情〉屬於李白（左盤）；少陵野老是杜甫、〈赤壁懷古〉是蘇軾（右盤）！", threePartExp: { core: "李白（字太白，號青蓮居士）與杜甫（字子美，號少陵野老）並稱「李杜」，一為詩仙、一為詩聖。", deep: "李白不僅擅長豪邁奔放的七言歌行，也極擅長〈怨情〉這樣含蓄深婉的五言絕句。", trap: "切勿把盛唐的李白與宋代的蘇軾朝代混淆。" }, checkQuiz: { q: "下列哪一首詩作也是「詩仙」李白的作品？", options: ["〈早發白帝城〉", "〈春望〉（杜甫）", "〈山居秋暝〉（王維）"], ansIdx: 0 } },
+                { id: "W05-74", source: "P.65-68 成語語意總檢", concept: "成語情感色彩：正面讚美 vs 困境危機", prompt: "請將「正面讚美／積極精神」歸入左盤 🅰️，「形容困境／危機」歸入右盤 🅱️：", leftLabel: "🅰️ 正面讚美／積極", rightLabel: "🅱️ 形容困境／危機", items: [{ text: "泰山崩於前而色不改（極度鎮定勇敢）", side: "A" }, { text: "粉身碎骨（為正義恩情不惜犧牲）", side: "A" }, { text: "顛沛流離（生活困苦、四處流浪）", side: "B" }, { text: "一蹶不振（受挫後再也無法振作）", side: "B" }], hint: "泰山崩於前而色不改、粉身碎骨報恩情屬於正面勇氣（左盤）；顛沛流離、一蹶不振屬於失敗困境（右盤）！", threePartExp: { core: "「泰山崩於前而色不改」出自蘇洵〈心術〉，形容面對巨大危難依然冷靜沉著。", deep: "掌握成語背後的典故與感情色彩，就能在閱讀測驗中精準推敲人物性格。", trap: "「粉身碎骨」常用於「粉身碎骨，在所不辭」，表達堅定不移的決心。" }, checkQuiz: { q: "成語「泰山崩於前而色不改」最適合用來形容下列哪一種人？", options: ["面對突發危機依然冷靜沉著的指揮官", "遇到一點小事就驚慌失措的人", "非常喜歡爬泰山的登山客"], ansIdx: 0 } },
+                { id: "W05-75", source: "P.58-71 第5週綜合排雷", concept: "終極大魔王：正確語文觀念 vs 錯誤迷思", prompt: "恭喜來到第 75 題終極試煉！請將「正確語文觀念」歸入左盤 🅰️，「錯誤觀念」歸入右盤 🅱️：", leftLabel: "🅰️ 正確語文觀念", rightLabel: "🅱️ 錯誤語文觀念", items: [{ text: "李白〈怨情〉「但見淚痕濕」的「但」是「只」的意思", side: "A" }, { text: "「好銳利的喜悅刺上心頭」是轉化法中的「擬虛為實」", side: "A" }, { text: "「一附無所謂的樣子」與「大費周彰」用字完全正確", side: "B" }, { text: "65歲以上老人達14%就已經是「超高齡社會」了", side: "B" }], hint: "前兩項都是本週最核心的正確觀念（左盤）；後兩項藏著錯別字（副、章）與數據錯誤（14%是高齡、20%才是超高齡）（右盤）！", threePartExp: { core: "這道終極綜合題濃縮了第 5 週字音字形、古詩字義、轉化修辭與閱讀數據四大考點，全部過關代表本週功力已完全紮實！", deep: "把錯題整理成檢核清單，考前只要複習這些高頻陷阱就能穩拿高分。", trap: "記住兩個關鍵數字：14% 高齡社會、20% 超高齡社會；兩個關鍵字形：一副、大費周章。" }, checkQuiz: { q: "達成「超高齡社會」標準時，65 歲以上老年人口佔總人口的比例至少為多少？", options: ["20%（每 5 人有 1 人）", "14%", "10.75%"], ansIdx: 0 } }
+            ]
+        };
+
+        // 將五大題型整合成完整 75 題陣列
+        const QUESTION_BANK = [].concat(
+            RAW_BANK.alchemy.map(function(q) { return Object.assign({}, q, { type: 'alchemy' }); }),
+            RAW_BANK.cardBattle.map(function(q) { return Object.assign({}, q, { type: 'cardBattle' }); }),
+            RAW_BANK.court.map(function(q) { return Object.assign({}, q, { type: 'court' }); }),
+            RAW_BANK.poetryOrder.map(function(q) { return Object.assign({}, q, { type: 'poetryOrder' }); }),
+            RAW_BANK.wordScale.map(function(q) { return Object.assign({}, q, { type: 'wordScale' }); })
+        );
+
+        // =========================================================================
+        // 3. 開局設定、五日進度計算與全破自動進入「錯題隨機排雷」
+        // =========================================================================
+        function assignMixedDaysToBank() {
+            // 依照題型分組，再以輪轉（Round-Robin）方式均勻打散分配至 Day 1 ~ Day 5（每天固定 15 題且五種題型都有）
+            const byType = {
+                alchemy: RAW_BANK.alchemy.map(function(q) { return Object.assign({}, q, { type: 'alchemy' }); }),
+                cardBattle: RAW_BANK.cardBattle.map(function(q) { return Object.assign({}, q, { type: 'cardBattle' }); }),
+                court: RAW_BANK.court.map(function(q) { return Object.assign({}, q, { type: 'court' }); }),
+                poetryOrder: RAW_BANK.poetryOrder.map(function(q) { return Object.assign({}, q, { type: 'poetryOrder' }); }),
+                wordScale: RAW_BANK.wordScale.map(function(q) { return Object.assign({}, q, { type: 'wordScale' }); })
+            };
+
+            const interleaved = [];
+            const maxLen = Math.max(
+                byType.alchemy.length,
+                byType.cardBattle.length,
+                byType.court.length,
+                byType.poetryOrder.length,
+                byType.wordScale.length
+            );
+            for (let i = 0; i < maxLen; i++) {
+                ['alchemy', 'cardBattle', 'court', 'poetryOrder', 'wordScale'].forEach(function(t) {
+                    if (byType[t][i]) interleaved.push(byType[t][i]);
+                });
+            }
+
+            // 同步更新 QUESTION_BANK 與每日分配（每 15 題切成一天 Day 1 ~ Day 5）
+            QUESTION_BANK.length = 0;
+            interleaved.forEach(function(q, idx) {
+                q.day = Math.floor(idx / 15) + 1;
+                QUESTION_BANK.push(q);
+            });
+        }
+
+        function initStartScreen() {
+            assignMixedDaysToBank();
+
+            document.getElementById('start-rank').innerText = getRankName(savedData.xp);
+            document.getElementById('start-coins').innerText = savedData.coins;
+
+            const totalDone = QUESTION_BANK.filter(q => savedData.completedQuestionIds.includes(q.id)).length;
+            const totalPct = Math.round((totalDone / QUESTION_BANK.length) * 100);
+            document.getElementById('start-total-progress-text').innerText = `已完成 ${totalPct}%（待排雷 ${savedData.wrongHistoryIds.length} 題）`;
+            document.getElementById('start-total-progress-bar').style.width = `${totalPct}%`;
+
+            // 計算五日累積完成徽章列（無須手動點選週幾，自動鎖定下一個未完成回合）
+            const progressWrap = document.getElementById('start-week-progress');
+            progressWrap.innerHTML = '';
+            let nextUnfinishedDay = null;
+
+            for (let d = 1; d <= 5; d++) {
+                const dayQs = QUESTION_BANK.filter(q => q.day === d);
+                const doneCount = dayQs.filter(q => savedData.completedQuestionIds.includes(q.id)).length;
+                const isAllDone = doneCount >= dayQs.length;
+                if (!isAllDone && nextUnfinishedDay === null) {
+                    nextUnfinishedDay = d;
+                }
+
+                const badge = document.createElement('div');
+                badge.className = `py-1 px-1 rounded-lg border ${isAllDone ? 'bg-emerald-700/80 border-emerald-400 text-emerald-100' : 'bg-amber-950/70 border-amber-700 text-amber-200'}`;
+                badge.innerHTML = `
+                    <div class="font-bold">第${d}回</div>
+                    <div class="text-[9px] mt-0.5">${isAllDone ? '✅完成' : `${doneCount}/15`}</div>
+                `;
+                progressWrap.appendChild(badge);
+            }
+
+            // 全自動設定今日排程：有未練題目自動推進第 1~5 回，全部練完自動切換為錯題隨機排雷
+            const labelEl = document.getElementById('auto-schedule-label');
+            const badgeEl = document.getElementById('auto-schedule-badge');
+            if (nextUnfinishedDay !== null) {
+                session.dayFilter = nextUnfinishedDay;
+                labelEl.innerText = `五合一混編特訓・第 ${nextUnfinishedDay} 回（15 題）`;
+                badgeEl.innerText = "自動推進";
+                badgeEl.className = "text-[11px] font-bold bg-emerald-600 text-white px-2.5 py-1 rounded-xl shrink-0";
+            } else {
+                session.dayFilter = 6;
+                labelEl.innerText = `🔥 本週全破・錯題隨機排雷特訓`;
+                badgeEl.innerText = "排雷模式";
+                badgeEl.className = "text-[11px] font-bold bg-rose-600 text-white px-2.5 py-1 rounded-xl shrink-0";
+            }
+
+            renderBoard();
+            updateTopHeader();
+        }
+
+        function selectDuration(mins, btnEl) {
+            session.durationMinutes = mins;
+            document.querySelectorAll('.time-btn').forEach(b => {
+                b.className = "time-btn py-2.5 rounded-2xl border-2 border-stone-200 bg-white font-bold text-stone-700 transition";
+            });
+            btnEl.className = "time-btn py-2.5 rounded-2xl border-2 border-amber-600 bg-amber-100 font-bold text-amber-950 shadow-sm transition";
+        }
+
+        function startGameSession() {
+            session.remainingSeconds = session.durationMinutes * 60;
+            session.startTimestamp = Date.now();
+            session.isLocked = false;
+            session.usedQuestionIds = [];
+            document.getElementById('start-overlay').classList.add('hidden');
+
+            const pool = getActiveQuestionPool();
+            const scheduleTitle = document.getElementById('auto-schedule-label').innerText;
+            document.getElementById('ui-day-title').innerText = scheduleTitle;
+            document.getElementById('ui-total-pool-count').innerText = session.dayFilter === 6 ? Math.min(15, pool.length) : pool.length;
+            updateTopHeader();
+            updateTimerDisplay();
+
+            session.timerInterval = setInterval(() => {
+                if (session.isLocked) return;
+                session.remainingSeconds--;
+                updateTimerDisplay();
+
+                if (session.remainingSeconds <= 0) {
+                    clearInterval(session.timerInterval);
+                    triggerSessionEnd("⏰ 時間到！準時收工守護作息");
+                }
+            }, 1000);
+
+            document.addEventListener('visibilitychange', handleVisibilityBlur);
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(Math.max(0, session.remainingSeconds) / 60);
+            const secs = Math.max(0, session.remainingSeconds) % 60;
+            const el = document.getElementById('ui-timer');
+            el.innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            if (session.remainingSeconds <= 60) {
+                el.classList.add('text-rose-400', 'animate-pulse');
+            }
+        }
+
+        function handleVisibilityBlur() {
+            if (document.hidden && !session.isLocked) {
+                session.blurCount++;
+                document.getElementById('ui-blur-count').innerText = session.blurCount;
+                if (session.blurCount > 5) {
+                    document.getElementById('focus-alert-modal').classList.remove('hidden');
+                }
+            }
+        }
+
+        // =========================================================================
+        // 5. 擲骰與「自動記憶已練題目＋全破後重複隨機跳錯題」機制
+        // =========================================================================
+        function getActiveQuestionPool() {
+            // 模式 6：本週錯題隨機排雷（可重複隨機跳出曾經答錯的題目）
+            if (session.dayFilter === 6) {
+                const wrongPool = QUESTION_BANK.filter(q => savedData.wrongHistoryIds.includes(q.id));
+                return wrongPool.length > 0 ? wrongPool : QUESTION_BANK;
+            }
+            // 模式 0：從全週 75 題中優先抽「尚未練習過」的新題；若全週皆已練過，自動轉入錯題隨機池
+            if (session.dayFilter === 0) {
+                const uncompletedAll = QUESTION_BANK.filter(q => !savedData.completedQuestionIds.includes(q.id));
+                if (uncompletedAll.length > 0) return uncompletedAll;
+                const wrongPool = QUESTION_BANK.filter(q => savedData.wrongHistoryIds.includes(q.id));
+                return wrongPool.length > 0 ? wrongPool : QUESTION_BANK;
+            }
+            // Day 1 ~ Day 5：取得該日混編的 15 題
+            const dayPool = QUESTION_BANK.filter(q => q.day === session.dayFilter);
+            return dayPool.length > 0 ? dayPool : QUESTION_BANK;
+        }
+
+        function getRemainingUnplayedQuestions() {
+            const pool = getActiveQuestionPool();
+            // 若處於「錯題隨機排雷模式（dayFilter === 6）」，允許重複隨機跳錯題，單次目標設為 15 題
+            if (session.dayFilter === 6) {
+                const remainTarget = Math.max(0, 15 - session.answeredCount);
+                return remainTarget > 0 ? pool : [];
+            }
+            // 平日模式：優先過濾掉「跨日已記憶完成」與「本輪已出過」的題目
+            const uncompletedInPool = pool.filter(q => !savedData.completedQuestionIds.includes(q.id) && !session.usedQuestionIds.includes(q.id));
+            if (uncompletedInPool.length > 0) return uncompletedInPool;
+
+            // 若該日 15 題在過去已全部完成，改檢查本輪尚未出過的題目
+            return pool.filter(q => !session.usedQuestionIds.includes(q.id));
+        }
+
+        function pickUniqueQuestionByPreferredType(preferredType) {
+            const unplayed = getRemainingUnplayedQuestions();
+            if (unplayed.length === 0) return null;
+
+            const sameTypeUnplayed = unplayed.filter(q => q.type === preferredType);
+            if (sameTypeUnplayed.length > 0) {
+                return sameTypeUnplayed[Math.floor(Math.random() * sameTypeUnplayed.length)];
+            }
+            return unplayed[Math.floor(Math.random() * unplayed.length)];
+        }
+
+        function rollDice(forcedSteps = null) {
+            if (isRolling || session.isLocked) return;
+            if (getRemainingUnplayedQuestions().length === 0) {
+                triggerSessionEnd("🎉 今日應練習題目已全部破關！");
+                return;
+            }
+
+            isRolling = true;
+            const diceBtn = document.getElementById('roll-dice-btn');
+            diceBtn.classList.add('dice-rolling');
+
+            const steps = forcedSteps || (Math.floor(Math.random() * 3) + 1);
+            const diceFaces = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+
+            setTimeout(() => {
+                diceBtn.classList.remove('dice-rolling');
+                diceBtn.innerText = diceFaces[steps - 1];
+                moveStepByStep(steps);
+            }, 420);
+        }
+
+        function moveStepByStep(remaining) {
+            if (remaining <= 0) {
+                isRolling = false;
+                handleTileArrival(BOARD_TILES[savedData.pos]);
+                return;
+            }
+            savedData.pos = (savedData.pos + 1) % BOARD_TILES.length;
+            if (savedData.pos === 0) {
+                savedData.coins += 2;
+                session.earnedCoins += 2;
+                showToast("🏯 經過長安起點！獲得盤纏 +2 🪙 墨寶");
+            }
+            persistSavedData();
+            renderBoard();
+            setTimeout(() => moveStepByStep(remaining - 1), 200);
+        }
+
+        function handleTileArrival(tile) {
+            const statusMsg = document.getElementById('ui-status-msg');
+
+            if (tile.type === 'start') {
+                savedData.xp += 10;
+                session.earnedXp += 10;
+                persistSavedData();
+                statusMsg.innerHTML = `🏯 回到【長安起點】，文氣值 +10！請繼續擲骰推進題目。`;
+                return;
+            }
+
+            if (tile.type === 'rewardStore') {
+                statusMsg.innerHTML = `🏪 抵達【長安獎勵商店】！可直接用墨寶兌換實體獎勵。`;
+                openRewardStoreModal(true);
+                return;
+            }
+
+            if (tile.type === 'bookShop') {
+                statusMsg.innerHTML = `🏮 抵達【狀元書局】，可補給遙控骰子或免死金牌！`;
+                openRewardStoreModal(false);
+                return;
+            }
+
+            const q = pickUniqueQuestionByPreferredType(tile.type);
+            if (!q) {
+                triggerSessionEnd("🎉 今日應練習題目已全部破關！");
+                return;
+            }
+            session.usedQuestionIds.push(q.id);
+            updateTopHeader();
+            openQuestionModal(q);
+        }
+
+        // =========================================================================
+        // 6. 五合一多元試煉渲染與互動
+        // =========================================================================
+        function openQuestionModal(q) {
+            currentQuestion = q;
+            selectedRadical = null;
+            selectedRoot = null;
+            selectedCourtBlocks.clear();
+            selectedOrderTokens = [];
+            scaleAssignments = {};
+
+            const modal = document.getElementById('game-modal');
+            const header = document.getElementById('modal-header');
+            const body = document.getElementById('modal-body');
+            const feedback = document.getElementById('modal-feedback');
+            const hintBox = document.getElementById('pig-hint-box');
+
+            feedback.classList.add('hidden');
+            hintBox.classList.add('hidden');
+            document.getElementById('modal-shield-count').innerText = savedData.items.shield;
+            document.getElementById('btn-use-hint-shield').disabled = false;
+            document.getElementById('btn-use-hint-shield').classList.remove('opacity-50');
+
+            const passageHtml = q.passage ? `
+                <details open class="bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-3 text-xs text-stone-800 shadow-inner">
+                    <summary class="font-serif-tc font-bold text-amber-950 cursor-pointer select-none">
+                        ${q.passageTitle || '📜 卷宗原文閱讀區（可點擊收合／展開）'}
+                    </summary>
+                    <div class="mt-2 pt-2 border-t border-amber-200 leading-relaxed whitespace-pre-line font-serif-tc text-[13px] text-stone-900">
+                        ${q.passage}
+                    </div>
+                </details>
+            ` : '';
+
+            if (q.type === 'alchemy') {
+                header.className = "bg-emerald-800 text-white px-4 py-2.5 flex items-center justify-between shrink-0";
+                document.getElementById('modal-icon').innerText = "🧪";
+                document.getElementById('modal-title').innerText = "翰林煉字坊・字形結構推敲";
+                document.getElementById('modal-subtitle').innerText = `${q.source}｜${q.concept}`;
+
+                body.innerHTML = `
+                    ${passageHtml}
+                    <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3.5 text-center space-y-1.5">
+                        <span class="text-[11px] font-bold text-emerald-800 bg-emerald-200/70 px-2.5 py-0.5 rounded-full">釋義條件：${q.wordMeaning}</span>
+                        <div class="text-3xl font-serif-tc font-black text-stone-800 tracking-widest py-1.5 flex items-center justify-center gap-1">
+                            <span>${q.wordBefore}</span>
+                            <span id="alchemy-slot" class="inline-flex items-center justify-center w-14 h-14 rounded-xl border-2 border-dashed border-emerald-600 bg-white text-emerald-700 text-lg font-bold">？</span>
+                            <span>${q.wordAfter}</span>
+                        </div>
+                        <p class="text-[11px] text-stone-500">請分別點選正確的【部首偏旁】與【聲符部件】合成國字！</p>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <div>
+                            <div class="text-xs font-bold text-stone-700 mb-1">1. 選擇部首偏旁：</div>
+                            <div class="grid grid-cols-4 gap-2">
+                                ${q.radicals.map(r => `
+                                    <button onclick="pickAlchemy('rad', '${r}', this)" class="alc-rad-btn py-2.5 bg-white border-2 border-stone-200 rounded-xl font-serif-tc font-bold text-lg text-stone-800 active:scale-95 transition">${r}</button>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-stone-700 mb-1">2. 選擇聲符／部件：</div>
+                            <div class="grid grid-cols-4 gap-2">
+                                ${q.roots.map(rt => `
+                                    <button onclick="pickAlchemy('root', '${rt}', this)" class="alc-root-btn py-2.5 bg-white border-2 border-stone-200 rounded-xl font-serif-tc font-bold text-lg text-stone-800 active:scale-95 transition">${rt}</button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="btn-submit-alchemy" onclick="submitAlchemy()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow text-sm active:scale-95 transition">
+                        🔥 送入煉字爐驗證！
+                    </button>
+                `;
+            }
+
+            else if (q.type === 'cardBattle') {
+                header.className = "bg-rose-800 text-white px-4 py-2.5 flex items-center justify-between shrink-0";
+                document.getElementById('modal-icon').innerText = "⚔️";
+                document.getElementById('modal-title').innerText = "詩社擂台・文壇出招對決";
+                document.getElementById('modal-subtitle').innerText = `${q.source}｜${q.concept}`;
+
+                body.innerHTML = `
+                    ${passageHtml}
+                    <div class="bg-rose-950 text-rose-50 rounded-2xl p-3.5 border-2 border-rose-500 space-y-1.5">
+                        <div class="text-[11px] font-bold text-amber-300">👹 對手出招：${q.enemyName}</div>
+                        <div class="bg-rose-900/90 p-2.5 rounded-xl border border-rose-700 font-serif-tc text-sm leading-relaxed text-amber-100">
+                            ${q.enemyQuote}
+                        </div>
+                    </div>
+
+                    <p class="text-xs font-bold text-stone-800">${q.prompt}</p>
+
+                    <div class="space-y-2" id="card-options-wrap">
+                        ${q.cards.map(c => `
+                            <button onclick="submitCardBattle('${c.value}', this)" class="battle-card-opt w-full text-left p-3 bg-white hover:bg-amber-50 border-2 border-amber-300 rounded-2xl shadow-sm active:scale-98 transition flex items-center justify-between">
+                                <div>
+                                    <div class="font-serif-tc font-bold text-sm text-amber-950">🃏 ${c.label}</div>
+                                    <div class="text-[11px] text-stone-500">${c.desc}</div>
+                                </div>
+                                <span class="text-[11px] font-bold bg-amber-100 text-amber-900 px-2 py-1 rounded-lg shrink-0">出牌</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            else if (q.type === 'court') {
+                header.className = "bg-sky-900 text-white px-4 py-2.5 flex items-center justify-between shrink-0";
+                document.getElementById('modal-icon').innerText = "⚖️";
+                document.getElementById('modal-title').innerText = "大理寺公堂・分段點擊圈破綻";
+                document.getElementById('modal-subtitle').innerText = `${q.source}｜${q.concept}`;
+
+                body.innerHTML = `
+                    ${passageHtml}
+                    <div class="bg-sky-50 border border-sky-200 rounded-2xl p-2.5 flex items-center justify-between">
+                        <div>
+                            <div class="font-bold text-xs text-sky-950">${q.caseTitle}</div>
+                            <div class="text-[11px] text-sky-700">證詞發言人：${q.suspectName}</div>
+                        </div>
+                        <span class="text-xl">🕵️‍♀️</span>
+                    </div>
+
+                    <div class="text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
+                        👆 ${q.prompt}
+                    </div>
+
+                    <div class="bg-white p-3.5 rounded-2xl border-2 border-stone-300 shadow-inner font-serif-tc text-sm leading-loose text-stone-900" id="court-blocks-wrap">
+                        ${q.blocks.map((blk, idx) => `
+                            <span onclick="toggleCourtBlock(${idx}, this)" class="court-block">${blk.text}</span>
+                        `).join('')}
+                    </div>
+
+                    <div class="flex items-center justify-between text-[11px] text-stone-500 px-1">
+                        <span>已高亮圈選：<strong id="court-selected-count" class="text-amber-700">0</strong> 個區塊（再點一次可取消）</span>
+                    </div>
+
+                    <button id="btn-submit-court" onclick="submitCourtBlocks()" class="w-full py-3 bg-sky-700 hover:bg-sky-800 text-white font-bold rounded-2xl shadow text-sm active:scale-95 transition">
+                        🔨 拍案喊「異議！」送出破綻判定
+                    </button>
+                `;
+            }
+
+            else if (q.type === 'poetryOrder') {
+                header.className = "bg-purple-900 text-white px-4 py-2.5 flex items-center justify-between shrink-0";
+                document.getElementById('modal-icon').innerText = "📜";
+                document.getElementById('modal-title').innerText = "飛花令詩廊・句序重組還原";
+                document.getElementById('modal-subtitle').innerText = `${q.source}｜${q.concept}`;
+
+                body.innerHTML = `
+                    <p class="text-xs font-bold text-purple-950 bg-purple-50 border border-purple-200 p-2.5 rounded-xl">
+                        ✍️ ${q.prompt}
+                    </p>
+
+                    <div class="bg-white border-2 border-dashed border-purple-400 rounded-2xl p-3 min-h-[84px] flex flex-wrap gap-1.5 items-center" id="order-answer-tray">
+                        <span class="text-xs text-stone-400">請依序點擊下方詞卡排成完整句子...</span>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="button" onclick="resetOrderTokens()" class="text-xs text-purple-700 font-bold underline">🔄 清空重排</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-2" id="order-pool-wrap">
+                        ${q.shuffledTokens.map((tok, idx) => `
+                            <button type="button" onclick="pickOrderToken(${idx}, '${tok}', this)" class="order-tok-btn py-2.5 px-3 bg-purple-50 hover:bg-purple-100 border-2 border-purple-300 rounded-xl font-serif-tc font-bold text-sm text-purple-950 text-left shadow-sm active:scale-98 transition">
+                                🀄 ${tok}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <button id="btn-submit-order" onclick="submitPoetryOrder()" class="w-full py-3 bg-purple-700 hover:bg-purple-800 text-white font-bold rounded-2xl shadow text-sm active:scale-95 transition">
+                        📜 送出完整詩句順序！
+                    </button>
+                `;
+            }
+
+            else if (q.type === 'wordScale') {
+                header.className = "bg-teal-900 text-white px-4 py-2.5 flex items-center justify-between shrink-0";
+                document.getElementById('modal-icon').innerText = "🔮";
+                document.getElementById('modal-title').innerText = "字義天平・一字多義歸類陣";
+                document.getElementById('modal-subtitle').innerText = `${q.source}｜${q.concept}`;
+
+                body.innerHTML = `
+                    <p class="text-xs font-bold text-teal-950 bg-teal-50 border border-teal-200 p-2.5 rounded-xl">
+                        ⚖️ ${q.prompt}（點擊詞卡可在左盤 🅰️ 與右盤 🅱️ 之間切換）
+                    </p>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-2.5 min-h-[110px]">
+                            <div class="text-[11px] font-black text-amber-950 border-b border-amber-200 pb-1 mb-1.5 text-center">🅰️ ${q.leftLabel}</div>
+                            <div id="scale-tray-A" class="space-y-1"></div>
+                        </div>
+                        <div class="bg-sky-50 border-2 border-sky-400 rounded-2xl p-2.5 min-h-[110px]">
+                            <div class="text-[11px] font-black text-sky-950 border-b border-sky-200 pb-1 mb-1.5 text-center">🅱️ ${q.rightLabel}</div>
+                            <div id="scale-tray-B" class="space-y-1"></div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5" id="scale-cards-wrap">
+                        ${q.items.map((it, idx) => `
+                            <button type="button" onclick="cycleScaleItem(${idx})" id="scale-item-btn-${idx}" class="w-full py-2.5 px-3 bg-white border-2 border-stone-300 rounded-xl flex items-center justify-between text-xs font-bold text-stone-800 shadow-sm active:scale-98 transition">
+                                <span>🏷️ ${it.text}</span>
+                                <span id="scale-tag-${idx}" class="text-[10px] text-stone-400">[點擊歸類]</span>
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <button id="btn-submit-scale" onclick="submitWordScale()" class="w-full py-3 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded-2xl shadow text-sm active:scale-95 transition">
+                        ⚖️ 鎖定天平分類並驗證！
+                    </button>
+                `;
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        // =========================================================================
+        // 7. 提示式免死金牌
+        // =========================================================================
+        function activateHintShield() {
+            if (savedData.items.shield <= 0) {
+                showToast("❌ 免死金牌已用完！可到獎勵商店補給");
+                return;
+            }
+            const btn = document.getElementById('btn-use-hint-shield');
+            if (btn.disabled) return;
+
+            savedData.items.shield--;
+            persistSavedData();
+
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+            document.getElementById('modal-shield-count').innerText = savedData.items.shield;
+
+            document.getElementById('pig-hint-text').innerText = currentQuestion.hint;
+            document.getElementById('pig-hint-box').classList.remove('hidden');
+            showToast("🛡️ 已啟動豬探長線索提示（請自己推敲作答喔！）");
+        }
+
+        // =========================================================================
+        // 8. 五種題型的答案驗證邏輯
+        // =========================================================================
+        function pickAlchemy(kind, val, btn) {
+            if (document.getElementById('btn-submit-alchemy').disabled) return;
+            if (kind === 'rad') {
+                selectedRadical = val;
+                document.querySelectorAll('.alc-rad-btn').forEach(b => b.classList.remove('border-emerald-600', 'bg-emerald-100'));
+            } else {
+                selectedRoot = val;
+                document.querySelectorAll('.alc-root-btn').forEach(b => b.classList.remove('border-emerald-600', 'bg-emerald-100'));
+            }
+            btn.classList.add('border-emerald-600', 'bg-emerald-100');
+            document.getElementById('alchemy-slot').innerText = `${selectedRadical || '?'}+${selectedRoot || '?'}`;
+        }
+
+        function submitAlchemy() {
+            if (!selectedRadical || !selectedRoot) {
+                showToast("⚠️ 請先同時點選「部首」與「部件」再驗證！");
+                return;
+            }
+            const btn = document.getElementById('btn-submit-alchemy');
+            if (btn.disabled) return;
+            btn.disabled = true;
+
+            const ok = (selectedRadical === currentQuestion.correctRadical && selectedRoot === currentQuestion.correctRoot);
+            finalizeQuestionResult(ok, `選擇部首「${selectedRadical}」＋部件「${selectedRoot}」`);
+        }
+
+        function submitCardBattle(val, btn) {
+            const allBtns = document.querySelectorAll('.battle-card-opt');
+            if (allBtns[0].disabled) return;
+            allBtns.forEach(b => b.disabled = true);
+
+            const ok = (val === currentQuestion.correctValue);
+            btn.classList.add(ok ? 'border-emerald-600' : 'border-rose-600', ok ? 'bg-emerald-50' : 'bg-rose-50');
+            finalizeQuestionResult(ok, `打出卡牌「${val}」`);
+        }
+
+        function toggleCourtBlock(idx, el) {
+            if (document.getElementById('btn-submit-court').disabled) return;
+            if (selectedCourtBlocks.has(idx)) {
+                selectedCourtBlocks.delete(idx);
+                el.classList.remove('selected');
+            } else {
+                selectedCourtBlocks.add(idx);
+                el.classList.add('selected');
+            }
+            document.getElementById('court-selected-count').innerText = selectedCourtBlocks.size;
+        }
+
+        function submitCourtBlocks() {
+            if (selectedCourtBlocks.size === 0) {
+                showToast("⚠️ 請先用手指點擊高亮至少 1 個懷疑有破綻的區塊！");
+                return;
+            }
+            const btn = document.getElementById('btn-submit-court');
+            if (btn.disabled) return;
+            btn.disabled = true;
+
+            const blockEls = document.querySelectorAll('.court-block');
+            const correctIndices = [];
+            currentQuestion.blocks.forEach((b, i) => {
+                if (b.isError) correctIndices.push(i);
+            });
+
+            const selectedArr = Array.from(selectedCourtBlocks).sort((a, b) => a - b);
+            const ok = (selectedArr.length === correctIndices.length && selectedArr.every((v, i) => v === correctIndices[i]));
+
+            blockEls.forEach((el, i) => {
+                if (currentQuestion.blocks[i].isError) {
+                    el.classList.add('correct-hit');
+                } else if (selectedCourtBlocks.has(i)) {
+                    el.classList.add('wrong-hit');
+                }
+            });
+
+            const pickedText = selectedArr.map(i => currentQuestion.blocks[i].text).join(' / ');
+            finalizeQuestionResult(ok, `點擊區塊：${pickedText}`);
+        }
+
+        function pickOrderToken(idx, tok, btn) {
+            if (document.getElementById('btn-submit-order').disabled) return;
+            if (selectedOrderTokens.some(item => item.idx === idx)) return;
+            selectedOrderTokens.push({ idx, tok });
+            btn.classList.add('opacity-40', 'pointer-events-none');
+            renderOrderTray();
+        }
+
+        function resetOrderTokens() {
+            if (document.getElementById('btn-submit-order').disabled) return;
+            selectedOrderTokens = [];
+            document.querySelectorAll('#order-pool-wrap button').forEach(b => b.classList.remove('opacity-40', 'pointer-events-none'));
+            renderOrderTray();
+        }
+
+        function renderOrderTray() {
+            const tray = document.getElementById('order-answer-tray');
+            if (selectedOrderTokens.length === 0) {
+                tray.innerHTML = `<span class="text-xs text-stone-400">請依序點擊下方詞卡排成完整句子...</span>`;
+                return;
+            }
+            tray.innerHTML = selectedOrderTokens.map((item, orderIdx) => `
+                <span class="px-2.5 py-1 bg-purple-700 text-white rounded-lg font-serif-tc text-xs font-bold shadow-sm">
+                    ${orderIdx + 1}. ${item.tok}
+                </span>
+            `).join('');
+        }
+
+        function submitPoetryOrder() {
+            if (selectedOrderTokens.length !== currentQuestion.correctTokens.length) {
+                showToast("⚠️ 請把所有詞卡都排進句子裡再送出喔！");
+                return;
+            }
+            const btn = document.getElementById('btn-submit-order');
+            if (btn.disabled) return;
+            btn.disabled = true;
+
+            const userSeq = selectedOrderTokens.map(x => x.tok);
+            const ok = userSeq.every((val, i) => val === currentQuestion.correctTokens[i]);
+            finalizeQuestionResult(ok, `排出的句序：${userSeq.join(' ')}`);
+        }
+
+        function cycleScaleItem(idx) {
+            if (document.getElementById('btn-submit-scale').disabled) return;
+            const cur = scaleAssignments[idx];
+            const next = !cur ? 'A' : (cur === 'A' ? 'B' : 'A');
+            scaleAssignments[idx] = next;
+
+            const tag = document.getElementById(`scale-tag-${idx}`);
+            tag.innerText = next === 'A' ? '[🅰️ 左盤]' : '[🅱️ 右盤]';
+            tag.className = next === 'A' ? 'text-[10px] font-bold text-amber-800' : 'text-[10px] font-bold text-sky-800';
+
+            renderScaleTrays();
+        }
+
+        function renderScaleTrays() {
+            const trayA = document.getElementById('scale-tray-A');
+            const trayB = document.getElementById('scale-tray-B');
+            trayA.innerHTML = '';
+            trayB.innerHTML = '';
+
+            currentQuestion.items.forEach((it, idx) => {
+                const side = scaleAssignments[idx];
+                if (!side) return;
+                const chip = document.createElement('div');
+                chip.className = `px-2 py-1 rounded-lg text-xs font-bold text-center shadow-sm ${side === 'A' ? 'bg-amber-200 text-amber-950' : 'bg-sky-200 text-sky-950'}`;
+                chip.innerText = it.text;
+                if (side === 'A') trayA.appendChild(chip);
+                else trayB.appendChild(chip);
+            });
+        }
+
+        function submitWordScale() {
+            const total = currentQuestion.items.length;
+            if (Object.keys(scaleAssignments).length < total) {
+                showToast("⚠️ 還有詞語卡片尚未分類到左盤或右盤喔！");
+                return;
+            }
+            const btn = document.getElementById('btn-submit-scale');
+            if (btn.disabled) return;
+            btn.disabled = true;
+
+            const ok = currentQuestion.items.every((it, idx) => scaleAssignments[idx] === it.side);
+            const userDesc = currentQuestion.items.map((it, idx) => `${it.text}→${scaleAssignments[idx]}盤`).join('、');
+            finalizeQuestionResult(ok, `天平分類：${userDesc}`);
+        }
+
+        // =========================================================================
+        // 9. 解答後三合一詳解 ＋ 閱讀檢核加發 +2 墨寶
+        // =========================================================================
+        function finalizeQuestionResult(isCorrect, userAnswerDesc) {
+            lastAnswerWasCorrect = isCorrect;
+            session.answeredCount++;
+
+            if (!savedData.completedQuestionIds.includes(currentQuestion.id)) {
+                savedData.completedQuestionIds.push(currentQuestion.id);
+            }
+
+            const badge = document.getElementById('feedback-badge');
+            if (isCorrect) {
+                session.correctCount++;
+                savedData.xp += 25;
+                savedData.coins += 1;
+                session.earnedXp += 25;
+                session.earnedCoins += 1;
+                // 在一般模式下答對移出錯題庫；在錯題排雷模式下保留至本輪結束後再視表現更新
+                if (session.dayFilter !== 6) {
+                    savedData.wrongHistoryIds = savedData.wrongHistoryIds.filter(id => id !== currentQuestion.id);
+                }
+
+                badge.innerHTML = `<span class="text-emerald-700">🎉 主題答對！基礎墨寶 +1 🪙（讀完詳解可再拿 +2 🪙）</span><span class="text-xs text-stone-500">文氣 +25</span>`;
+            } else {
+                if (!savedData.wrongHistoryIds.includes(currentQuestion.id)) {
+                    savedData.wrongHistoryIds.push(currentQuestion.id);
+                }
+                session.sessionWrongList.push({
+                    id: currentQuestion.id,
+                    source: currentQuestion.source,
+                    concept: currentQuestion.concept,
+                    type: currentQuestion.type,
+                    userNote: userAnswerDesc
+                });
+
+                badge.innerHTML = `<span class="text-rose-700">🔍 主題未答對（不發基礎墨寶，已收入排雷庫）</span><span class="text-xs text-amber-800 font-bold">讀懂下方詳解可拿詳解墨寶 +2 🪙</span>`;
+            }
+
+            persistSavedData();
+
+            document.getElementById('exp-core').innerText = currentQuestion.threePartExp.core;
+            document.getElementById('exp-deep').innerText = currentQuestion.threePartExp.deep;
+            document.getElementById('exp-trap').innerText = currentQuestion.threePartExp.trap;
+
+            const cq = currentQuestion.checkQuiz;
+            document.getElementById('check-quiz-question').innerText = cq.q;
+            const optContainer = document.getElementById('check-quiz-options');
+            optContainer.innerHTML = cq.options.map((opt, idx) => `
+                <button onclick="verifyReadingCheck(${idx}, this)" class="check-opt-btn w-full text-left px-3 py-2 bg-white hover:bg-amber-100 border border-amber-300 rounded-xl text-xs font-medium text-stone-800 transition">
+                    ${['(A)', '(B)', '(C)'][idx]} ${opt}
+                </button>
+            `).join('');
+
+            const nextBtn = document.getElementById('btn-next-turn');
+            nextBtn.disabled = true;
+            nextBtn.className = "w-full py-3 bg-stone-400 text-white font-bold rounded-xl shadow transition text-sm";
+            nextBtn.innerText = "🔒 請先完成上方「解析檢核」領取詳解墨寶";
+
+            document.getElementById('modal-feedback').classList.remove('hidden');
+        }
+
+        function verifyReadingCheck(idx, btnEl) {
+            const cq = currentQuestion.checkQuiz;
+            if (idx === cq.ansIdx) {
+                document.querySelectorAll('.check-opt-btn').forEach(b => b.disabled = true);
+                btnEl.classList.add('bg-emerald-200', 'border-emerald-600', 'font-bold', 'text-emerald-950');
+
+                savedData.coins += 2;
+                session.earnedCoins += 2;
+                persistSavedData();
+
+                const nextBtn = document.getElementById('btn-next-turn');
+                nextBtn.disabled = false;
+                nextBtn.className = "w-full py-3 bg-amber-700 hover:bg-amber-800 text-white font-bold rounded-xl shadow-md active:scale-95 transition text-sm";
+                nextBtn.innerText = lastAnswerWasCorrect
+                    ? "✨ 詳解檢核通過（詳解墨寶 +2 🪙，本題共得 3 🪙）➔ 繼續前進"
+                    : "✨ 詳解檢核通過（獲得詳解墨寶 +2 🪙）➔ 繼續前進";
+                showToast("🪙 讀懂詳解通過檢核！獲得詳解墨寶 +2 枚！");
+            } else {
+                btnEl.classList.add('bg-rose-100', 'border-rose-400', 'text-rose-800');
+                showToast("💡 再看一眼上方豬探長三合一解析，答案就在裡面喔！");
+            }
+        }
+
+        function closeGameModal() {
+            document.getElementById('game-modal').classList.add('hidden');
+            if (getRemainingUnplayedQuestions().length === 0) {
+                triggerSessionEnd("🏆 太神啦！今日應練習題目已全部完成！");
+            }
+        }
+
+        // =========================================================================
+        // 10. 獎勵商店格
+        // =========================================================================
+        function canClaimStoreBonus() {
+            const isFirstToday = (savedData.lastStoreBonusDate !== getTodayStr());
+            const isHighCoins = (savedData.coins >= 250);
+            return isFirstToday || isHighCoins;
+        }
+
+        function openRewardStoreModal(fromTile) {
+            session.fromStoreTile = fromTile;
+            document.getElementById('store-coins-display').innerText = savedData.coins;
+
+            const bonusBox = document.getElementById('store-no-redeem-box');
+            const reasonEl = document.getElementById('store-bonus-reason');
+
+            if (fromTile && canClaimStoreBonus()) {
+                bonusBox.classList.remove('hidden');
+                const isFirst = savedData.lastStoreBonusDate !== getTodayStr();
+                reasonEl.innerText = isFirst
+                    ? "符合條件：今日第一次踏入獎勵商店格！"
+                    : "符合條件：目前持有墨寶達 250 枚以上仍堅持儲蓄！";
+            } else {
+                bonusBox.classList.add('hidden');
+            }
+
+            renderRedemptionHistory();
+            document.getElementById('store-modal').classList.remove('hidden');
+        }
+
+        function closeStoreModal() {
+            document.getElementById('store-modal').classList.add('hidden');
+        }
+
+        function claimNoRedeemBonus() {
+            if (!canClaimStoreBonus()) {
+                showToast("⚠️ 今日已領過首踩紅利，且目前墨寶未達 250 枚喔！");
+                return;
+            }
+            savedData.lastStoreBonusDate = getTodayStr();
+            savedData.coins += 50;
+            session.earnedCoins += 50;
+            persistSavedData();
+
+            document.getElementById('store-no-redeem-box').classList.add('hidden');
+            document.getElementById('store-coins-display').innerText = savedData.coins;
+            showToast("🎉 儲蓄成功！獲得 +50 🪙 墨寶紅利！");
+        }
+
+        function redeemPhysicalReward(rewardName, cost) {
+            if (savedData.coins < cost) {
+                showToast(`❌ 墨寶還差 ${cost - savedData.coins} 枚，繼續破案累積吧！`);
+                return;
+            }
+            savedData.coins -= cost;
+            const now = new Date();
+            const timeStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const code = `KJ-${Math.floor(100000 + Math.random() * 900000)}`;
+
+            const record = { name: rewardName, cost, remain: savedData.coins, time: timeStr, code };
+            savedData.redemptions.unshift(record);
+            persistSavedData();
+
+            document.getElementById('store-no-redeem-box').classList.add('hidden');
+            document.getElementById('store-coins-display').innerText = savedData.coins;
+            renderRedemptionHistory();
+            showVoucherCard(record);
+        }
+
+        function showVoucherCard(record) {
+            document.getElementById('voucher-title').innerText = record.name;
+            document.getElementById('voucher-cost').innerText = `-${record.cost} 🪙`;
+            document.getElementById('voucher-remain').innerText = `${record.remain} 🪙`;
+            document.getElementById('voucher-time').innerText = record.time;
+            document.getElementById('voucher-code').innerText = record.code;
+            document.getElementById('voucher-modal').classList.remove('hidden');
+        }
+
+        function renderRedemptionHistory() {
+            const list = document.getElementById('redemption-history-list');
+            if (!savedData.redemptions || savedData.redemptions.length === 0) {
+                list.innerHTML = `<div class="text-stone-400">尚無兌換紀錄，累積滿 250 枚即可開始兌換！</div>`;
+                return;
+            }
+            list.innerHTML = savedData.redemptions.map((r, idx) => `
+                <div onclick='showVoucherCard(savedData.redemptions[${idx}])' class="p-2 bg-white rounded-xl border border-stone-200 flex items-center justify-between cursor-pointer hover:bg-amber-50">
+                    <span class="font-bold text-stone-800">${r.name} (-${r.cost}🪙)</span>
+                    <span class="text-[10px] text-amber-700 underline">${r.time} 檢視卡</span>
+                </div>
+            `).join('');
+        }
+
+        function buyGameItem(key, cost) {
+            if (savedData.coins < cost) {
+                showToast("❌ 墨寶不足！");
+                return;
+            }
+            savedData.coins -= cost;
+            savedData.items[key]++;
+            persistSavedData();
+            document.getElementById('store-coins-display').innerText = savedData.coins;
+            showToast("✅ 法寶已放入背包！");
+        }
+
+        function openDicePicker() {
+            if (isRolling || session.isLocked) return;
+            if (savedData.items.controlDice <= 0) {
+                showToast("❌ 遙控骰子已用完，可至商店兌換");
+                return;
+            }
+            document.getElementById('dice-picker-modal').classList.remove('hidden');
+        }
+
+        function executeControlledRoll(steps) {
+            document.getElementById('dice-picker-modal').classList.add('hidden');
+            savedData.items.controlDice--;
+            persistSavedData();
+            rollDice(steps);
+        }
+
+        function openBackpackModal() {
+            showToast(`🛡️ 目前持有 ${savedData.items.shield} 面免死金牌，作答時點擊右上角即可啟動線索！`);
+        }
+
+        // =========================================================================
+        // 11. 遊戲結束結算 ＋ 寫入《吟珞私中自動戰情表》(GAS)
+        // =========================================================================
+        function finishSessionEarly() {
+            triggerSessionEnd("🏁 手動提前收工結算");
+        }
+
+        function triggerSessionEnd(reasonTitle) {
+            if (session.isLocked) return;
+            session.isLocked = true;
+            clearInterval(session.timerInterval);
+
+            document.getElementById('game-modal').classList.add('hidden');
+            document.getElementById('store-modal').classList.add('hidden');
+            document.getElementById('dice-picker-modal').classList.add('hidden');
+
+            const acc = session.answeredCount > 0 ? Math.round((session.correctCount / session.answeredCount) * 100) : 0;
+            document.getElementById('summary-reason-badge').innerText = reasonTitle;
+            document.getElementById('sum-questions').innerText = `${session.answeredCount} 題`;
+            document.getElementById('sum-accuracy').innerText = `${acc}%`;
+            document.getElementById('sum-coins').innerText = `+${session.earnedCoins} 🪙`;
+
+            const wrongContainer = document.getElementById('sum-wrong-list');
+            if (session.sessionWrongList.length === 0) {
+                wrongContainer.innerHTML = `<div class="bg-emerald-50 text-emerald-800 p-2.5 rounded-xl border border-emerald-200 font-bold">🌟 本次全對零失誤，太厲害了！</div>`;
+            } else {
+                wrongContainer.innerHTML = session.sessionWrongList.map(w => `
+                    <div class="bg-rose-50 p-2.5 rounded-xl border border-rose-200">
+                        <div class="font-bold text-rose-900">[${w.id}] ${w.source}</div>
+                        <div class="text-stone-700 text-[11px]">考點：${w.concept}（${w.userNote}）</div>
+                    </div>
+                `).join('');
+            }
+
+            document.getElementById('summary-modal').classList.remove('hidden');
+            sendResultsToGAS(false);
+        }
+
+        function buildGasPayload() {
+            const acc = session.answeredCount > 0 ? Math.round((session.correctCount / session.answeredCount) * 100) : 0;
+            const elapsedSec = session.startTimestamp ? Math.max(1, Math.round((Date.now() - session.startTimestamp) / 1000)) : (session.durationMinutes * 60 - session.remainingSeconds);
+            const actualTimeStr = `${String(Math.floor(elapsedSec / 60)).padStart(2, '0')}分${String(elapsedSec % 60).padStart(2, '0')}秒`;
+            
+            const scheduleEl = document.getElementById('auto-schedule-label');
+            const unitTitle = scheduleEl ? scheduleEl.innerText : '五合一混編特訓';
+
+            const wrongSummaryText = session.sessionWrongList.length > 0
+                ? session.sessionWrongList.map(w => `[${w.id}] ${w.source}｜${w.concept} (${w.userNote})`).join('； ')
+                : '全對無錯題';
+
+            return {
+                title: `科舉大富翁W05｜${unitTitle}`,
+                estMinutes: `${session.durationMinutes} 分鐘`,
+                actualTime: actualTimeStr,
+                firstScore: `${acc}分 (${session.correctCount}/${session.answeredCount}題)`,
+                retryScore: `解析檢核完成 (官階:${getRankName(savedData.xp)} / 墨寶:${savedData.coins}枚 / 切換:${session.blurCount}次)`,
+                wrongList: wrongSummaryText
+            };
+        }
+
+        function sendResultsToGAS(isManualRetry) {
+            const statusEl = document.getElementById('gas-status-text');
+            statusEl.className = "font-bold text-amber-700";
+            statusEl.innerText = "正在寫入《吟珞私中自動戰情表》...";
+
+            const payload = buildGasPayload();
+            document.getElementById('gas-payload-preview').innerText = JSON.stringify(payload, null, 2);
+
+            try {
+                const queryParams = new URLSearchParams({
+                    title: payload.title,
+                    estMinutes: payload.estMinutes,
+                    actualTime: payload.actualTime,
+                    firstScore: payload.firstScore,
+                    retryScore: payload.retryScore,
+                    wrongList: payload.wrongList
+                });
+
+                fetch(`${GAS_ENDPOINT_URL}?${queryParams.toString()}`, {
+                    method: "GET",
+                    mode: "no-cors"
+                }).then(() => {
+                    statusEl.className = "font-bold text-emerald-700";
+                    statusEl.innerText = "✅ 已成功寫入《吟珞私中自動戰情表》！";
+                    if (isManualRetry) showToast("✅ 已重新將戰績與錯題寫入試算表！");
+                }).catch(() => {
+                    statusEl.className = "font-bold text-rose-700";
+                    statusEl.innerText = "⚠️ 網路受限，請點擊一鍵複製戰報";
+                });
+            } catch (err) {
+                statusEl.className = "font-bold text-rose-700";
+                statusEl.innerText = "⚠️ 傳送異常，請使用一鍵複製戰報";
+            }
+        }
+
+        function copySummaryReport() {
+            const p = buildGasPayload();
+            const text = `【🐷 豬探長科舉戰報｜${getTodayStr()}】\n學生：吟珞｜官階：${getRankName(savedData.xp)}｜總墨寶：${savedData.coins} 🪙\n單元：${p.title}\n作答時間：${p.actualTime}（設定 ${p.estMinutes}）｜切換視窗：${session.blurCount} 次\n作答成績：${p.firstScore}\n錯題明細：${p.wrongList}`;
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast("📋 完整戰報與錯題已複製！");
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast-msg');
+            t.innerText = msg;
+            t.classList.remove('hidden');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+        }
+
+        window.onload = initStartScreen;
+    </script>
+</body>
+</html>
