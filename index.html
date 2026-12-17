@@ -124,9 +124,9 @@
                 </div>
             </div>
 
-            <!-- 單次練習時間選擇 -->
+            <!-- 預估完成時間（目標參考） -->
             <div class="space-y-1.5">
-                <label class="block text-xs font-bold text-stone-800">⏱️ 選擇本次專注修煉時間（時間到自動停止）</label>
+                <label class="block text-xs font-bold text-stone-800">⏱️ 預估完成時間（目標參考，做完規定題數即可結案領獎）</label>
                 <div class="grid grid-cols-3 gap-2" id="time-choice-group">
                     <button type="button" onclick="selectDuration(10, this)" class="time-btn py-2.5 rounded-2xl border-2 border-stone-200 bg-white font-bold text-stone-700 transition">
                         <div class="text-sm">10 分鐘</div>
@@ -154,7 +154,7 @@
 
             <!-- 簡短小叮嚀 -->
             <div class="bg-sky-50 border border-sky-200 rounded-2xl px-3.5 py-2.5 text-xs text-sky-950">
-                <span class="font-bold">🐷 豬探長叮嚀：</span>做完 15 題或時間到即收工，守住 <strong>21:30 自由時間</strong>！答對 +1 🪙，讀懂詳解通過檢核再拿 +2 🪙。
+                <span class="font-bold">🐷 豬探長叮嚀：</span>做完 15 題即可點「結案領獎」，守住 <strong>21:30 自由時間</strong>！答對 +1 🪙，讀懂詳解通過檢核再拿 +2 🪙。
             </div>
 
             <button onclick="startGameSession()" class="w-full py-3.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-black text-base rounded-2xl shadow-lg active:scale-95 transition">
@@ -182,8 +182,8 @@
             </div>
 
             <div id="timer-box" class="bg-stone-900/80 border border-amber-500/60 px-2.5 py-1 rounded-xl text-center">
-                <div class="text-[9px] text-amber-300 leading-none">剩餘時間</div>
-                <div id="ui-timer" class="font-mono font-black text-base text-white tracking-wider leading-tight">15:00</div>
+                <div class="text-[9px] text-amber-300 leading-none">已用時 / 預估時間</div>
+                <div id="ui-timer" class="font-mono font-black text-sm text-white tracking-wide leading-tight">00:00 / 15:00</div>
             </div>
 
             <button onclick="openRewardStoreModal(false)" class="bg-amber-950/80 hover:bg-amber-950 px-2.5 py-1 rounded-xl border border-amber-500/60 flex items-center gap-1 text-amber-300 active:scale-95 transition">
@@ -219,9 +219,9 @@
                     <span>🛡️ 免死牌</span>
                     <span class="text-[9px] text-rose-600">剩 <span id="item-shield-qty">2</span></span>
                 </button>
-                <button onclick="finishSessionEarly()" class="bg-stone-100 border border-stone-300 text-stone-700 px-2 py-1 rounded-xl text-[11px] font-bold shadow-sm active:scale-95 transition flex flex-col items-center">
-                    <span>🏁 收工</span>
-                    <span class="text-[9px] text-stone-500">結算</span>
+                <button onclick="finishSessionEarly()" class="bg-amber-100 border border-amber-400 text-amber-950 px-2 py-1 rounded-xl text-[11px] font-bold shadow-sm active:scale-95 transition flex flex-col items-center">
+                    <span>🏁 結案領獎</span>
+                    <span class="text-[9px] text-amber-700">收工</span>
                 </button>
             </div>
         </div>
@@ -233,7 +233,7 @@
         <div class="bg-white/95 rounded-2xl p-2.5 border border-amber-300 shadow-sm flex items-center gap-2.5">
             <span class="text-2xl shrink-0">🐷</span>
             <p id="ui-status-msg" class="text-xs font-medium text-stone-700 leading-relaxed">
-                我是豬探長！點擊棋盤中央「擲骰前進」，當日 15 題不重複輪抽，完成全部題目自動收工！
+                我是豬探長！點擊棋盤中央「擲骰前進」，當日 15 題不重複輪抽，完成全部題目自動結案領獎！
             </p>
         </div>
     </main>
@@ -439,7 +439,7 @@
         <div class="bg-[#fbf8f1] w-full max-w-md rounded-3xl border-2 border-amber-500 shadow-2xl p-4 space-y-3 max-h-[92vh] overflow-y-auto animate-slide-up">
             <div class="text-center border-b border-amber-200 pb-2.5">
                 <div id="summary-reason-badge" class="inline-block bg-amber-800 text-amber-200 text-xs font-bold px-3 py-0.5 rounded-full mb-1">
-                    ⏰ 時間到・修煉自動收工
+                    🎉 結案領獎・修煉完成
                 </div>
                 <h2 class="font-serif-tc font-black text-xl text-amber-950">🐷 豬探長今日結案戰報</h2>
             </div>
@@ -495,7 +495,7 @@
         // =========================================================================
         // 1. 系統設定、持久化狀態與棋盤定義
         // =========================================================================
-        const GAS_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbz66SxRXUjO1mS9exojEvXyJVYcr1stYtfIj7yiKpHM6RoJ1fGZAME64LtWhG6-Laxh/exec";
+        const GAS_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbw9KB8ZS-fLndh_YNTwaMf9hBGebMVSFmSuvqMDffPDKY_ps4r7zFR56c7EvVEjuM1Z/exec";
 
         const DEFAULT_SAVED_DATA = {
             xp: 0,
@@ -512,7 +512,9 @@
 
         let session = {
             durationMinutes: 15,
-            remainingSeconds: 900,
+            elapsedSeconds: 0,
+            overtimeWarned: false,
+            isSubmitted: false,
             startTimestamp: null,
             timerInterval: null,
             dayFilter: 1,
@@ -641,7 +643,7 @@
             cardBattle: [
                 { id: "W05-16", source: "P.59 經典基本功・李白〈怨情〉", concept: "〈怨情〉詩眼與情感表達", passageTitle: "📜 唐・李白〈怨情〉原文", passage: "美人捲珠簾，深坐蹙蛾眉。\n但見淚痕濕，不知心恨誰？", enemyName: "青蓮劍客・李白", enemyQuote: "「美人捲珠簾，深坐蹙蛾眉。但見淚痕濕，不知心恨誰？」", prompt: "李白這首五言絕句的標題是〈怨情〉，全詩卻沒有直接寫出「怨」字，而是透過哪個細節傳達哀怨？", cards: [{ label: "深坐蹙蛾眉、淚痕濕", desc: "以皺眉與淚痕的具體神態含蓄烘托", value: "神態烘托" }, { label: "捲起珠簾高聲歌唱", desc: "以豪邁奔放的動作抒發喜悅", value: "高歌" }, { label: "寫信痛罵負心漢", desc: "用直白激烈言語指責對方", value: "寫信" }], correctValue: "神態烘托", hint: "看看第二句和第三句描寫美人臉上的表情和眼淚！", threePartExp: { core: "「蹙」是緊皺的意思，「蛾眉」指女子細長彎曲的眉毛。「但見」是「只見」的意思。", deep: "詩人運用「不言怨而怨自見」的高妙手法，最後一句「不知心恨誰」留下無盡想像空間，比直接喊怨更動人。", trap: "「但」在古詩中常作「只、僅」解（如「但聞人語響」），不是現代白話的「但是」。" }, checkQuiz: { q: "在古詩「但見淚痕濕」中，「但」字的意思是什麼？", options: ["只、僅", "但是、不過", "早晨"], ansIdx: 0 } },
                 { id: "W05-17", source: "P.59 李白〈怨情〉延伸賞析", concept: "〈怨情〉空間與時間推移", passageTitle: "📜 唐・李白〈怨情〉原文", passage: "美人捲珠簾，深坐蹙蛾眉。\n但見淚痕濕，不知心恨誰？", enemyName: "詩社考官・方寸夫子", enemyQuote: "「美人從『捲珠簾』到『深坐』，再到臉上『淚痕濕』……」", prompt: "從「捲珠簾」盼望到「深坐」落淚，這段描寫暗示了什麼？", cards: [{ label: "等待時間極長，希望落空轉為哀怨", desc: "由動態期盼轉為靜坐神傷", value: "久候落空" }, { label: "剛起床覺得陽光太刺眼", desc: "單純描寫早晨打哈欠流淚", value: "刺眼" }, { label: "準備出門參加宮廷宴會", desc: "表現梳妝打扮的忙碌心情", value: "宴會" }], correctValue: "久候落空", hint: "如果剛捲起珠簾就等到人，就不會「深坐」到眼淚都濕了臉龐囉！", threePartExp: { core: "「深坐」指久坐不動，神情專注而沉鬱，顯示美人盼望已久卻始終未見歸人。", deep: "動作由「捲（動）」轉為「坐（靜）」，情緒由「期盼」轉為「失望與怨恨」，層次極為細膩。", trap: "切忌望文生義把「淚痕濕」當成吹風流眼淚，要結合標題〈怨情〉理解其相思之苦。" }, checkQuiz: { q: "〈怨情〉一詩共有四句、每句五字，在格律上屬於哪一種詩體？", options: ["五言絕句", "七言絕句", "五言律詩"], ansIdx: 0 } },
-                { id: "W05-18", source: "P.61 轉化法挑戰 #01", concept: "轉化法：物性化（人→物）", enemyName: "修辭守護者・花神", enemyQuote: "「美人凋謝，令人惋惜。」", prompt: "把有生命的「美人」當作花草植物（物）來描寫「凋謝」，屬於哪一種轉化法？", cards: [{ label: "物性化（擬物）", desc: "將「人」當作「物」來描寫（人→物）", value: "物性化" }, { label: "人性化（擬人）", desc: "將「物」賦予「人」的動作情感", value: "人性化" }, { label: "擬虛為實（形象化）", desc: "將「抽象觀念」化為「具體可感物」", value: "擬虛為實" }], correctValue: "物性化", hint: "主角是「人（美人）」，動詞卻是植物才會有的「凋謝」！", threePartExp: { core: "「凋謝」本指草木花葉枯萎脫落，這裡用來形容人（美人）的逝去或容顏衰老。", deep: "轉化法分為三類：物→人（人性化）、人→物或甲物→乙物（物性化）、抽象→具體（擬虛為實）。", trap: "很多同學一看到「美人」就誤以為是擬人法，但擬人法是「物變成人的樣子」，這裡剛好相反是「人變成花草」！"}, checkQuiz: { q: "下列哪一句與「美人凋謝」一樣屬於「物性化（人→物）」？", options: ["他氣得像火山一樣爆發了（人→物）", "小草在微風中點頭微笑（物→人）", "把回憶風乾下酒（抽象→具體）"], ansIdx: 0 } },
+                { id: "W05-18", source: "P.61 轉化法挑戰 #01", concept: "轉化法：物性化（人→物）", enemyName: "修辭守護者・花神", enemyQuote: "「美人凋謝，令人惋惜。」", prompt: "把有生命的「美人」當作花草植物（物）來描寫「凋謝」，屬於哪一種轉化法？", cards: [{ label: "物性化（擬物）", desc: "將「人」當作「物」來描寫（人→物）", value: "物性化" }, { label: "人性化（擬人）", desc: "將「物」賦予「人」的動作情感", value: "人性化" }, { label: "擬虛為實（形象化）", desc: "將「抽象觀念」化為「具體可感物」", value: "擬虛為實" }], correctValue: "物性化", hint: "主角是「人（美人）」，動詞卻是植物才會有的「凋謝」！", threePartExp: { core: "「凋謝」本指草木花葉枯萎脫落，這裡用來形容人（美人）的逝去或容顏衰老。", deep: "轉化法分為三類：物→人（人性化）、人→物或甲物→乙物（物性化）、抽象→具體（擬虛為實）。", trap: "很多同學一看到「美人」就誤以為是擬人法，但擬人法是「物變成人的樣子」，這裡剛好相反是「人變成花草」！" }, checkQuiz: { q: "下列哪一句與「美人凋謝」一樣屬於「物性化（人→物）」？", options: ["他氣得像火山一樣爆發了（人→物）", "小草在微風中點頭微笑（物→人）", "把回憶風乾下酒（抽象→具體）"], ansIdx: 0 } },
                 { id: "W05-19", source: "P.61 轉化法挑戰 #02", concept: "轉化法：人性化（物→人）", enemyName: "月宮仙子・嫦娥", enemyQuote: "「月亮菩薩還是聽我的禱告的。」", prompt: "把無生命的「月亮」寫成能「聽禱告」的神明／人，應該打出哪一張修辭卡？", cards: [{ label: "人性化（擬人）", desc: "賦予無生命事物「人」的動作與思想", value: "人性化" }, { label: "物性化（擬物）", desc: "把人當作物來寫", value: "物性化" }, { label: "擬虛為實（形象化）", desc: "把抽象時間情感寫成實體", value: "擬虛為實" }], correctValue: "人性化", hint: "月亮本身沒有耳朵，卻能「聽我的禱告」，這是誰才有的能力？", threePartExp: { core: "「聽禱告」是人才具備的聽覺與情感互動能力，賦予「月亮」人的行為，即為人性化（擬人法）。", deep: "透過人性化修辭，讓冰冷的天體變得溫柔有情，拉近了人與自然的距離。", trap: "注意區分「月亮」是具體無生命物體（物→人），而非抽象概念。" }, checkQuiz: { q: "「月亮菩薩還是聽我的禱告的」運用了什麼修辭技巧？", options: ["轉化法中的人性化", "轉化法中的物性化", "轉化法中的擬虛為實"], ansIdx: 0 } },
                 { id: "W05-20", source: "P.61 轉化法挑戰 #03", concept: "轉化法：擬虛為實", enemyName: "心靈魔術師・憂鬱", enemyQuote: "「你的嘆息，應該被快樂絞殺，面對著明天歌唱。」", prompt: "「嘆息」與「快樂」都是看不見的情緒，卻被寫成能「絞殺」與「歌唱」，屬於哪一種轉化？", cards: [{ label: "擬虛為實（形象化）", desc: "將「抽象」的情感觀念化為「具體」形象", value: "擬虛為實" }, { label: "物性化（擬物）", desc: "將人當作無生命物體描寫", value: "物性化" }, { label: "誇飾法", desc: "誇大其詞超過客觀事實", value: "誇飾" }], correctValue: "擬虛為實", hint: "先判斷主角「嘆息」和「快樂」是摸得到還是摸不到的「抽象情感」？", threePartExp: { core: "「嘆息」與「快樂」屬於無形的抽象情緒（虛），作者讓它們具備「絞殺、歌唱」的具體生命動作（實）。", deep: "在私中考試中，只要主詞是「愛、恨、時間、回憶、嘆息、快樂」等抽象名詞並給予具體動作，首選「擬虛為實」。", trap: "有些同學看到「歌唱」會選人性化，但講義 P.60 明確歸類：主詞為「抽象情感」時歸入「擬虛為實」！" }, checkQuiz: { q: "判斷「擬虛為實」最關鍵的第一步是什麼？", options: ["看被描寫的主體是不是「抽象的情感、時間或觀念」", "看句子裡有沒有出現「好像」兩個字", "看句子是不是超過二十個字"], ansIdx: 0 } },
                 { id: "W05-21", source: "P.61 轉化法挑戰 #04", concept: "轉化法：物性化（人→鳥）", enemyName: "飛翔少年・翼", enemyQuote: "「別人是用兩隻腳走路，他卻是長著翅膀飛的。」", prompt: "把「他（人）」寫成「長著翅膀飛（鳥類動物）」，屬於哪一種轉化法？", cards: [{ label: "物性化（擬物）", desc: "將「人」當作「動物／物」來描寫", value: "物性化" }, { label: "人性化（擬人）", desc: "將動物寫得像人一樣說話", value: "人性化" }, { label: "擬虛為實（形象化）", desc: "將抽象觀念具象化", value: "擬虛為實" }], correctValue: "物性化", hint: "「他」是人，卻擁有鳥類才有的「翅膀」，這是「人 → 物」！", threePartExp: { core: "把人當作飛鳥來描寫（長翅膀飛），將人的性質轉化為動物（物），屬於「物性化」。", deep: "生動刻畫出主角行動敏捷、充滿想像力與不受拘束的特質。", trap: "別看到「翅膀飛」就以為是誇飾法，重點在於把「人」擬作「鳥（物）」的性質轉變。" }, checkQuiz: { q: "下列哪一個句子同樣是把「人」擬作「動物（物性化）」？", options: ["他一聽到放學鐘聲，立刻撒腿狂奔，像脫韁野馬衝出校門", "小鳥在枝頭開心地唱著早安歌", "寂寞像一張大網籠罩著我"], ansIdx: 0 } },
@@ -727,7 +729,6 @@
         // 3. 開局設定、五日進度計算與全破自動進入「錯題隨機排雷」
         // =========================================================================
         function assignMixedDaysToBank() {
-            // 依照題型分組，再以輪轉（Round-Robin）方式均勻打散分配至 Day 1 ~ Day 5（每天固定 15 題且五種題型都有）
             const byType = {
                 alchemy: RAW_BANK.alchemy.map(function(q) { return Object.assign({}, q, { type: 'alchemy' }); }),
                 cardBattle: RAW_BANK.cardBattle.map(function(q) { return Object.assign({}, q, { type: 'cardBattle' }); }),
@@ -750,7 +751,6 @@
                 });
             }
 
-            // 同步更新 QUESTION_BANK 與每日分配（每 15 題切成一天 Day 1 ~ Day 5）
             QUESTION_BANK.length = 0;
             interleaved.forEach(function(q, idx) {
                 q.day = Math.floor(idx / 15) + 1;
@@ -769,7 +769,6 @@
             document.getElementById('start-total-progress-text').innerText = `已完成 ${totalPct}%（待排雷 ${savedData.wrongHistoryIds.length} 題）`;
             document.getElementById('start-total-progress-bar').style.width = `${totalPct}%`;
 
-            // 計算五日累積完成徽章列（無須手動點選週幾，自動鎖定下一個未完成回合）
             const progressWrap = document.getElementById('start-week-progress');
             progressWrap.innerHTML = '';
             let nextUnfinishedDay = null;
@@ -791,7 +790,6 @@
                 progressWrap.appendChild(badge);
             }
 
-            // 全自動設定今日排程：有未練題目自動推進第 1~5 回，全部練完自動切換為錯題隨機排雷
             const labelEl = document.getElementById('auto-schedule-label');
             const badgeEl = document.getElementById('auto-schedule-badge');
             if (nextUnfinishedDay !== null) {
@@ -819,7 +817,9 @@
         }
 
         function startGameSession() {
-            session.remainingSeconds = session.durationMinutes * 60;
+            session.elapsedSeconds = 0;
+            session.overtimeWarned = false;
+            session.isSubmitted = false;
             session.startTimestamp = Date.now();
             session.isLocked = false;
             session.usedQuestionIds = [];
@@ -832,14 +832,16 @@
             updateTopHeader();
             updateTimerDisplay();
 
+            if (session.timerInterval) clearInterval(session.timerInterval);
             session.timerInterval = setInterval(() => {
                 if (session.isLocked) return;
-                session.remainingSeconds--;
+                session.elapsedSeconds++;
                 updateTimerDisplay();
 
-                if (session.remainingSeconds <= 0) {
-                    clearInterval(session.timerInterval);
-                    triggerSessionEnd("⏰ 時間到！準時收工守護作息");
+                // 超過預估時間：僅顯示溫馨提醒，不強制鎖死作答
+                if (session.elapsedSeconds > session.durationMinutes * 60 && !session.overtimeWarned) {
+                    session.overtimeWarned = true;
+                    showToast(`⏰ 已超過預估 ${session.durationMinutes} 分鐘囉！慢慢收尾，守住 21:30 自由時間～`);
                 }
             }, 1000);
 
@@ -847,13 +849,18 @@
         }
 
         function updateTimerDisplay() {
-            const mins = Math.floor(Math.max(0, session.remainingSeconds) / 60);
-            const secs = Math.max(0, session.remainingSeconds) % 60;
+            const mins = Math.floor(session.elapsedSeconds / 60);
+            const secs = session.elapsedSeconds % 60;
             const el = document.getElementById('ui-timer');
-            el.innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            const isOver = session.elapsedSeconds > session.durationMinutes * 60;
+            el.innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} / ${session.durationMinutes}:00`;
 
-            if (session.remainingSeconds <= 60) {
-                el.classList.add('text-rose-400', 'animate-pulse');
+            if (isOver) {
+                el.classList.add('text-amber-300');
+                el.classList.remove('text-white');
+            } else {
+                el.classList.add('text-white');
+                el.classList.remove('text-amber-300');
             }
         }
 
@@ -871,35 +878,29 @@
         // 5. 擲骰與「自動記憶已練題目＋全破後重複隨機跳錯題」機制
         // =========================================================================
         function getActiveQuestionPool() {
-            // 模式 6：本週錯題隨機排雷（可重複隨機跳出曾經答錯的題目）
             if (session.dayFilter === 6) {
                 const wrongPool = QUESTION_BANK.filter(q => savedData.wrongHistoryIds.includes(q.id));
                 return wrongPool.length > 0 ? wrongPool : QUESTION_BANK;
             }
-            // 模式 0：從全週 75 題中優先抽「尚未練習過」的新題；若全週皆已練過，自動轉入錯題隨機池
             if (session.dayFilter === 0) {
                 const uncompletedAll = QUESTION_BANK.filter(q => !savedData.completedQuestionIds.includes(q.id));
                 if (uncompletedAll.length > 0) return uncompletedAll;
                 const wrongPool = QUESTION_BANK.filter(q => savedData.wrongHistoryIds.includes(q.id));
                 return wrongPool.length > 0 ? wrongPool : QUESTION_BANK;
             }
-            // Day 1 ~ Day 5：取得該日混編的 15 題
             const dayPool = QUESTION_BANK.filter(q => q.day === session.dayFilter);
             return dayPool.length > 0 ? dayPool : QUESTION_BANK;
         }
 
         function getRemainingUnplayedQuestions() {
             const pool = getActiveQuestionPool();
-            // 若處於「錯題隨機排雷模式（dayFilter === 6）」，允許重複隨機跳錯題，單次目標設為 15 題
             if (session.dayFilter === 6) {
                 const remainTarget = Math.max(0, 15 - session.answeredCount);
                 return remainTarget > 0 ? pool : [];
             }
-            // 平日模式：優先過濾掉「跨日已記憶完成」與「本輪已出過」的題目
             const uncompletedInPool = pool.filter(q => !savedData.completedQuestionIds.includes(q.id) && !session.usedQuestionIds.includes(q.id));
             if (uncompletedInPool.length > 0) return uncompletedInPool;
 
-            // 若該日 15 題在過去已全部完成，改檢查本輪尚未出過的題目
             return pool.filter(q => !session.usedQuestionIds.includes(q.id));
         }
 
@@ -917,7 +918,7 @@
         function rollDice(forcedSteps = null) {
             if (isRolling || session.isLocked) return;
             if (getRemainingUnplayedQuestions().length === 0) {
-                triggerSessionEnd("🎉 今日應練習題目已全部破關！");
+                triggerSessionEnd("🎉 今日規定題數已全部完成！結案領獎");
                 return;
             }
 
@@ -977,7 +978,7 @@
 
             const q = pickUniqueQuestionByPreferredType(tile.type);
             if (!q) {
-                triggerSessionEnd("🎉 今日應練習題目已全部破關！");
+                triggerSessionEnd("🎉 今日規定題數已全部完成！結案領獎");
                 return;
             }
             session.usedQuestionIds.push(q.id);
@@ -1411,7 +1412,6 @@
                 savedData.coins += 1;
                 session.earnedXp += 25;
                 session.earnedCoins += 1;
-                // 在一般模式下答對移出錯題庫；在錯題排雷模式下保留至本輪結束後再視表現更新
                 if (session.dayFilter !== 6) {
                     savedData.wrongHistoryIds = savedData.wrongHistoryIds.filter(id => id !== currentQuestion.id);
                 }
@@ -1481,7 +1481,7 @@
         function closeGameModal() {
             document.getElementById('game-modal').classList.add('hidden');
             if (getRemainingUnplayedQuestions().length === 0) {
-                triggerSessionEnd("🏆 太神啦！今日應練習題目已全部完成！");
+                triggerSessionEnd("🏆 太神啦！今日規定題數已全部完成・結案領獎");
             }
         }
 
@@ -1613,7 +1613,7 @@
         // 11. 遊戲結束結算 ＋ 寫入《吟珞私中自動戰情表》(GAS)
         // =========================================================================
         function finishSessionEarly() {
-            triggerSessionEnd("🏁 手動提前收工結算");
+            triggerSessionEnd("🏁 結案領獎・收工結算");
         }
 
         function triggerSessionEnd(reasonTitle) {
@@ -1649,27 +1649,33 @@
 
         function buildGasPayload() {
             const acc = session.answeredCount > 0 ? Math.round((session.correctCount / session.answeredCount) * 100) : 0;
-            const elapsedSec = session.startTimestamp ? Math.max(1, Math.round((Date.now() - session.startTimestamp) / 1000)) : (session.durationMinutes * 60 - session.remainingSeconds);
-            const actualTimeStr = `${String(Math.floor(elapsedSec / 60)).padStart(2, '0')}分${String(elapsedSec % 60).padStart(2, '0')}秒`;
+            const elapsedSec = session.startTimestamp
+                ? Math.max(1, Math.round((Date.now() - session.startTimestamp) / 1000))
+                : session.elapsedSeconds;
+            const actualTimeStr = `${Math.floor(elapsedSec / 60)}分${String(elapsedSec % 60).padStart(2, '0')}秒`;
             
-            const scheduleEl = document.getElementById('auto-schedule-label');
-            const unitTitle = scheduleEl ? scheduleEl.innerText : '五合一混編特訓';
-
             const wrongSummaryText = session.sessionWrongList.length > 0
                 ? session.sessionWrongList.map(w => `[${w.id}] ${w.source}｜${w.concept} (${w.userNote})`).join('； ')
                 : '全對無錯題';
 
             return {
-                title: `科舉大富翁W05｜${unitTitle}`,
-                estMinutes: `${session.durationMinutes} 分鐘`,
+                subject: "國語",
+                title: "科舉大富翁（W05）",
+                estMinutes: Number(session.durationMinutes) || 15,
                 actualTime: actualTimeStr,
                 firstScore: `${acc}分 (${session.correctCount}/${session.answeredCount}題)`,
-                retryScore: `解析檢核完成 (官階:${getRankName(savedData.xp)} / 墨寶:${savedData.coins}枚 / 切換:${session.blurCount}次)`,
-                wrongList: wrongSummaryText
+                retryScore: `解析檢核完成 (官階:${getRankName(savedData.xp)} / 墨寶:${savedData.coins}枚)`,
+                wrongList: wrongSummaryText,
+                distractions: Number(session.blurCount) || 0
             };
         }
 
         function sendResultsToGAS(isManualRetry) {
+            if (session.isSubmitted && !isManualRetry) {
+                return;
+            }
+            session.isSubmitted = true;
+
             const statusEl = document.getElementById('gas-status-text');
             statusEl.className = "font-bold text-amber-700";
             statusEl.innerText = "正在寫入《吟珞私中自動戰情表》...";
@@ -1678,16 +1684,10 @@
             document.getElementById('gas-payload-preview').innerText = JSON.stringify(payload, null, 2);
 
             try {
-                const queryParams = new URLSearchParams({
-                    title: payload.title,
-                    estMinutes: payload.estMinutes,
-                    actualTime: payload.actualTime,
-                    firstScore: payload.firstScore,
-                    retryScore: payload.retryScore,
-                    wrongList: payload.wrongList
-                });
+                const params = new URLSearchParams();
+                Object.entries(payload).forEach(([k, v]) => params.append(k, String(v)));
 
-                fetch(`${GAS_ENDPOINT_URL}?${queryParams.toString()}`, {
+                fetch(`${GAS_ENDPOINT_URL}?${params.toString()}`, {
                     method: "GET",
                     mode: "no-cors"
                 }).then(() => {
@@ -1695,10 +1695,12 @@
                     statusEl.innerText = "✅ 已成功寫入《吟珞私中自動戰情表》！";
                     if (isManualRetry) showToast("✅ 已重新將戰績與錯題寫入試算表！");
                 }).catch(() => {
+                    session.isSubmitted = false;
                     statusEl.className = "font-bold text-rose-700";
                     statusEl.innerText = "⚠️ 網路受限，請點擊一鍵複製戰報";
                 });
             } catch (err) {
+                session.isSubmitted = false;
                 statusEl.className = "font-bold text-rose-700";
                 statusEl.innerText = "⚠️ 傳送異常，請使用一鍵複製戰報";
             }
@@ -1706,7 +1708,7 @@
 
         function copySummaryReport() {
             const p = buildGasPayload();
-            const text = `【🐷 豬探長科舉戰報｜${getTodayStr()}】\n學生：吟珞｜官階：${getRankName(savedData.xp)}｜總墨寶：${savedData.coins} 🪙\n單元：${p.title}\n作答時間：${p.actualTime}（設定 ${p.estMinutes}）｜切換視窗：${session.blurCount} 次\n作答成績：${p.firstScore}\n錯題明細：${p.wrongList}`;
+            const text = `【🐷 豬探長科舉戰報｜${getTodayStr()}】\n科目：${p.subject}｜學生：吟珞｜官階：${getRankName(savedData.xp)}｜總墨寶：${savedData.coins} 🪙\n單元：${p.title}\n實際用時：${p.actualTime}（預估 ${p.estMinutes} 分鐘）｜切換視窗：${p.distractions} 次\n作答成績：${p.firstScore}\n錯題明細：${p.wrongList}`;
 
             const ta = document.createElement('textarea');
             ta.value = text;
