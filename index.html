@@ -1801,13 +1801,13 @@
                 .slice(0, 4);
         }
 
-        function escapeAttr(str) {
-            return String(str || "")
-                .replace(/&/g, "&")
-                .replace(/"/g, """)
-                .replace(/</g, "<")
-                .replace(/>/g, ">");
-        }
+function escapeAttr(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+    }
 
        function escapeAttr(str) {
         return String(str || "")
