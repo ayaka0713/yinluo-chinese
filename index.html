@@ -83,7 +83,7 @@
 <body class="min-h-screen flex flex-col items-center justify-between parchment-bg">
 
     <!-- ==================== 0. 開局設定畫面 ==================== -->
-    <div id="start-overlay" class="fixed inset-0 bg-stone-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div id="start-overlay" class="fixed inset-0 bg-stone-950/85 backdrop-blur-sm z-40 flex items-center justify-center p-4">
         <div class="bg-[#fbf8f1] w-full max-w-md rounded-3xl border-2 border-amber-500 shadow-2xl p-5 space-y-4 animate-slide-up max-h-[92vh] overflow-y-auto">
             <div class="flex items-center gap-3 border-b border-amber-200 pb-3">
                 <div class="w-14 h-14 rounded-2xl bg-amber-100 border-2 border-amber-500 flex items-center justify-center text-3xl shadow-inner shrink-0">
@@ -202,7 +202,7 @@
     </header>
 
     <!-- ==================== 2. 主畫面容器 ==================== -->
-    <main class="w-full max-w-md flex-1 flex flex-col px-3.5 py-2.5 justify-between">
+    <main class="w-full max-w-md flex-1 flex flex-col px-3.5 py-2.5 justify-between pb-14">
         <div class="bg-white/95 border border-amber-300/80 rounded-2xl px-3 py-2 mb-2 flex items-center justify-between shadow-sm">
             <div>
                 <div id="ui-day-title" class="font-serif-tc font-bold text-amber-950 text-xs">Day 1（週一・15題）</div>
@@ -300,15 +300,20 @@
     <!-- ==================== 4. 獎勵商店與法寶背包彈窗 ==================== -->
     <div id="store-modal" class="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
         <div class="bg-[#fbf8f1] w-full max-w-md rounded-3xl border-2 border-orange-500 shadow-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto animate-slide-up">
-            <div class="flex items-center justify-between border-b border-orange-200 pb-2.5">
+            <div class="flex items-center justify-between border-b border-orange-200 pb-2.5 gap-2">
                 <div class="flex items-center gap-2">
                     <span class="text-2xl">🏪</span>
                     <div>
-                        <h3 class="font-serif-tc font-black text-base text-orange-950">長安獎勵商店（實體兌換站）</h3>
+                        <h3 class="font-serif-tc font-black text-base text-orange-950">長安獎勵商店</h3>
                         <p class="text-xs text-stone-600">目前持有墨寶：<strong class="text-orange-700 text-sm">🪙 <span id="store-coins-display">0</span> 枚</strong></p>
                     </div>
                 </div>
-                <button onclick="closeStoreModal()" class="w-8 h-8 rounded-full bg-orange-100 text-orange-900 font-bold">✕</button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="openParentLock()" class="px-2.5 py-1.5 bg-amber-800 hover:bg-amber-900 text-white text-[11px] font-bold rounded-xl shadow active:scale-95 transition">
+                        🔒 家長設定
+                    </button>
+                    <button type="button" onclick="closeStoreModal()" class="w-8 h-8 rounded-full bg-orange-100 text-orange-900 font-bold">✕</button>
+                </div>
             </div>
 
             <div class="space-y-2">
@@ -352,12 +357,12 @@
                 🎟️ 吟珞專屬・科舉墨寶兌換憑證
             </div>
             <div class="text-4xl py-1">🎉🎁🎉</div>
-            <h3 id="voucher-title" class="font-serif-tc font-black text-xl text-amber-950">手搖飲一杯（70元以上）</h3>
+            <h3 id="voucher-title" class="font-serif-tc font-black text-xl text-amber-950">小點心一份</h3>
             
             <div class="bg-white/90 rounded-2xl border border-amber-300 p-3 text-xs text-left space-y-1.5 font-medium text-stone-700">
-                <div class="flex justify-between"><span>扣除墨寶：</span><strong id="voucher-cost" class="text-rose-600">-500 🪙</strong></div>
+                <div class="flex justify-between"><span>扣除墨寶：</span><strong id="voucher-cost" class="text-rose-600">-250 🪙</strong></div>
                 <div class="flex justify-between"><span>剩餘墨寶：</span><strong id="voucher-remain" class="text-emerald-700">0 🪙</strong></div>
-                <div class="flex justify-between"><span>兌換時間：</span><strong id="voucher-time">2026/05/01 20:30</strong></div>
+                <div class="flex justify-between"><span>兌換時間：</span><strong id="voucher-time">2026/12/17 20:30</strong></div>
                 <div class="flex justify-between"><span>憑證序號：</span><strong id="voucher-code" class="font-mono text-amber-900">KJ-882910</strong></div>
             </div>
 
@@ -458,24 +463,24 @@
         </div>
     </div>
 
-    <div id="toast-msg" class="fixed bottom-16 left-1/2 -translate-x-1/2 bg-stone-900/95 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg z-50 hidden"></div>
+    <div id="toast-msg" class="fixed bottom-16 left-1/2 -translate-x-1/2 bg-stone-900/95 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg z-[9999] hidden"></div>
 
-    <!-- ==================== 9. 低調的家長設定入口與密碼鎖彈窗 ==================== -->
-    <button onclick="openParentLock()" class="fixed bottom-2.5 right-2.5 z-30 text-[10px] text-stone-400/80 hover:text-amber-900 bg-white/70 hover:bg-amber-50 px-2 py-1 rounded-full border border-stone-300/60 shadow-sm transition">
+    <!-- ==================== 9. 顯眼的家長設定按鈕（永遠置頂 z-[9999]） ==================== -->
+    <button type="button" onclick="openParentLock()" class="fixed bottom-4 right-4 z-[9999] text-xs font-bold text-white bg-amber-800 hover:bg-amber-900 px-3.5 py-2 rounded-full border-2 border-amber-300 shadow-xl active:scale-95 transition">
         🔒 家長設定
     </button>
 
-    <div id="parent-modal" class="fixed inset-0 bg-stone-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div id="parent-modal" class="fixed inset-0 bg-stone-950/85 backdrop-blur-sm z-[10000] hidden flex items-center justify-center p-4">
         <div class="bg-[#fbf8f1] w-full max-w-md rounded-3xl border-2 border-amber-600 shadow-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto animate-slide-up">
             <div class="flex items-center justify-between border-b border-amber-200 pb-2.5">
                 <div class="flex items-center gap-2">
                     <span class="text-xl">🔒</span>
                     <h3 id="parent-modal-title" class="font-serif-tc font-black text-base text-amber-950">家長驗證</h3>
                 </div>
-                <button onclick="closeParentModal()" class="w-8 h-8 rounded-full bg-amber-100 text-amber-900 font-bold">✕</button>
+                <button type="button" onclick="closeParentModal()" class="w-8 h-8 rounded-full bg-amber-100 text-amber-900 font-bold">✕</button>
             </div>
 
-            <!-- 密碼輸入區（關閉即上鎖，無任何密碼提示） -->
+            <!-- 密碼輸入區（關閉即上鎖，畫面上絕不顯示密碼提示） -->
             <div id="parent-pin-view" class="space-y-3 text-center">
                 <input id="parent-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="請輸入 4 位數密碼"
                     oninput="handlePinInput(this)"
@@ -872,7 +877,6 @@
                 session.elapsedSeconds++;
                 updateTimerDisplay();
 
-                // 超過預估時間：僅顯示溫馨提醒，不強制鎖死作答
                 if (session.elapsedSeconds > session.durationMinutes * 60 && !session.overtimeWarned) {
                     session.overtimeWarned = true;
                     showToast(`⏰ 已超過預估 ${session.durationMinutes} 分鐘囉！慢慢收尾，守住 21:30 自由時間～`);
@@ -1797,13 +1801,21 @@
                 .slice(0, 4);
         }
 
+        function escapeAttr(str) {
+            return String(str || "")
+                .replace(/&/g, "&")
+                .replace(/"/g, """)
+                .replace(/</g, "<")
+                .replace(/>/g, ">");
+        }
+
         function renderDynamicStoreItems() {
             const wrap = document.getElementById("store-dynamic-list");
             if (!wrap) return;
             wrap.innerHTML = currentRewards.map((item, idx) => `
                 <button onclick="redeemPhysicalReward(currentRewards[${idx}].name, Number(currentRewards[${idx}].cost))" class="w-full p-3 bg-white hover:bg-orange-50 border-2 border-orange-300 rounded-2xl flex items-center justify-between text-left shadow-sm active:scale-98 transition">
                     <div>
-                        <div class="font-bold text-sm text-stone-900">🎁 ${item.name}</div>
+                        <div class="font-bold text-sm text-stone-900">🎁 ${escapeAttr(item.name)}</div>
                         <div class="text-[11px] text-stone-500">點擊扣除墨寶並產生兌換憑證</div>
                     </div>
                     <span class="px-3 py-1.5 bg-orange-600 text-white font-black text-xs rounded-xl shrink-0">${Number(item.cost).toLocaleString()} 🪙</span>
@@ -1869,7 +1881,7 @@
             if (!list) return;
             list.innerHTML = tempEditRewards.map((item, idx) => `
                 <div class="flex items-center gap-1.5 bg-white p-2 rounded-xl border border-amber-200">
-                    <input type="text" value="${item.name.replace(/"/g, '"')}"
+                    <input type="text" value="${escapeAttr(item.name)}"
                         onchange="tempEditRewards[${idx}].name = this.value.trim()"
                         class="flex-1 px-2 py-1 text-xs border border-stone-300 rounded-lg" />
                     <input type="number" min="1" value="${item.cost}"
