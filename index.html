@@ -1802,34 +1802,36 @@
         }
 
 function escapeAttr(str) {
-        return String(str || "")
-            .replace(/&/g, "&amp;")
-            .replace(/"/g, "&quot;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;");
-    }
-
-       function escapeAttr(str) {
-        return String(str || "")
-            .replace(/&/g, "&amp;")
-            .replace(/"/g, "&quot;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;");
-    }
+            return String(str || "")
+                .replace(/&/g, "&")
+                .replace(/"/g, """)
+                .replace(/</g, "<")
+                .replace(/>/g, ">");
+        }
 
         function renderDynamicStoreItems() {
-         const wrap = document.getElementById("store-dynamic-list");
-         if (!wrap) return;
-         wrap.innerHTML = currentRewards.map((item, idx) => `
-             <button onclick="redeemPhysicalReward(currentRewards[${idx}].name, Number(currentRewards[${idx}].cost))" class="w-full p-3 bg-white hover:bg-orange-50 border-2 border-orange-300 rounded-2xl flex items-center justify-between text-left shadow-sm active:scale-98 transition">
-                 <div>
-                     <div class="font-bold text-sm text-stone-900">🎁 ${escapeAttr(item.name)}</div>
-                     <div class="text-[11px] text-stone-500">點擊扣除墨寶並產生兌換憑證</div>
-                 </div>
-                 <span class="px-3 py-1.5 bg-orange-600 text-white font-black text-xs rounded-xl shrink-0">${Number(item.cost).toLocaleString()} 🪙</span>
-             </button>
-         `).join("");
-     }
+            const wrap = document.getElementById("store-dynamic-list");
+            if (!wrap) return;
+            wrap.innerHTML = currentRewards.map((item, idx) => `
+                <button onclick="redeemPhysicalReward(currentRewards[${idx}].name, Number(currentRewards[${idx}].cost))" class="w-full p-3 bg-white hover:bg-orange-50 border-2 border-orange-300 rounded-2xl flex items-center justify-between text-left shadow-sm active:scale-98 transition">
+                    <div>
+                        <div class="font-bold text-sm text-stone-900">🎁 ${escapeAttr(item.name)}</div>
+                        <div class="text-[11px] text-stone-500">點擊扣除墨寶並產生兌換憑證</div>
+                    </div>
+                    <span class="px-3 py-1.5 bg-orange-600 text-white font-black text-xs rounded-xl shrink-0">${Number(item.cost).toLocaleString()} 🪙</span>
+                </button>
+            `).join("");
+        }
+
+        function openParentLock() {
+            document.getElementById("parent-pin-input").value = "";
+            document.getElementById("parent-pin-error").classList.add("hidden");
+            document.getElementById("parent-pin-view").classList.remove("hidden");
+            document.getElementById("parent-editor-view").classList.add("hidden");
+            document.getElementById("parent-modal-title").innerText = "家長驗證";
+            document.getElementById("parent-modal").classList.remove("hidden");
+        }
+
         function closeParentModal() {
             document.getElementById("parent-pin-input").value = "";
             document.getElementById("parent-pin-view").classList.remove("hidden");
@@ -1880,10 +1882,10 @@ function escapeAttr(str) {
             list.innerHTML = tempEditRewards.map((item, idx) => `
                 <div class="flex items-center gap-1.5 bg-white p-2 rounded-xl border border-amber-200">
                     <input type="text" value="${escapeAttr(item.name)}"
-                        onchange="tempEditRewards[${idx}].name = this.value.trim()"
+                        oninput="tempEditRewards[${idx}].name = this.value"
                         class="flex-1 px-2 py-1 text-xs border border-stone-300 rounded-lg" />
                     <input type="number" min="1" value="${item.cost}"
-                        onchange="tempEditRewards[${idx}].cost = Math.max(1, Number(this.value) || 1)"
+                        oninput="tempEditRewards[${idx}].cost = Math.max(1, Number(this.value) || 1)"
                         class="w-20 px-2 py-1 text-xs border border-stone-300 rounded-lg text-right" />
                     <button type="button" onclick="deleteParentReward(${idx})" class="px-2 py-1 bg-rose-100 text-rose-700 rounded-lg text-xs font-bold">✕</button>
                 </div>
@@ -1931,30 +1933,6 @@ function escapeAttr(str) {
             closeParentModal();
             showToast("✅ 獎勵商店清單已更新並即時同步！");
         }
-
-
-        function renderDynamicStoreItems() {
-        const wrap = document.getElementById("store-dynamic-list");
-        if (!wrap) return;
-        wrap.innerHTML = currentRewards.map((item, idx) => `
-            <button onclick="redeemPhysicalReward(currentRewards[${idx}].name, Number(currentRewards[${idx}].cost))" class="w-full p-3 bg-white hover:bg-orange-50 border-2 border-orange-300 rounded-2xl flex items-center justify-between text-left shadow-sm active:scale-98 transition">
-                <div>
-                    <div class="font-bold text-sm text-stone-900">🎁 ${escapeAttr(item.name)}</div>
-                    <div class="text-[11px] text-stone-500">點擊扣除墨寶並產生兌換憑證</div>
-                </div>
-                <span class="px-3 py-1.5 bg-orange-600 text-white font-black text-xs rounded-xl shrink-0">${Number(item.cost).toLocaleString()} 🪙</span>
-            </button>
-        `).join("");
-    }
-
-    function openParentLock() {
-        document.getElementById("parent-pin-input").value = "";
-        document.getElementById("parent-pin-error").classList.add("hidden");
-        document.getElementById("parent-pin-view").classList.remove("hidden");
-        document.getElementById("parent-editor-view").classList.add("hidden");
-        document.getElementById("parent-modal-title").innerText = "家長驗證";
-        document.getElementById("parent-modal").classList.remove("hidden");
-    }
         window.onload = initStartScreen;
     </script>
 </body>
