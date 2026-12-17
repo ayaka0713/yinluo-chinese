@@ -1809,19 +1809,13 @@
                 .replace(/>/g, ">");
         }
 
-        function renderDynamicStoreItems() {
-            const wrap = document.getElementById("store-dynamic-list");
-            if (!wrap) return;
-            wrap.innerHTML = currentRewards.map((item, idx) => `
-                <button onclick="redeemPhysicalReward(currentRewards[${idx}].name, Number(currentRewards[${idx}].cost))" class="w-full p-3 bg-white hover:bg-orange-50 border-2 border-orange-300 rounded-2xl flex items-center justify-between text-left shadow-sm active:scale-98 transition">
-                    <div>
-                        <div class="font-bold text-sm text-stone-900">🎁 ${escapeAttr(item.name)}</div>
-                        <div class="text-[11px] text-stone-500">點擊扣除墨寶並產生兌換憑證</div>
-                    </div>
-                    <span class="px-3 py-1.5 bg-orange-600 text-white font-black text-xs rounded-xl shrink-0">${Number(item.cost).toLocaleString()} 🪙</span>
-                </button>
-            `).join("");
-        }
+       function escapeAttr(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+    }
 
         function openParentLock() {
             document.getElementById("parent-pin-input").value = "";
